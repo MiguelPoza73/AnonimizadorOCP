@@ -1,0 +1,132 @@
+"""Genera escrituras sintéticas (datos ficticios) con la maquetación del modelo real:
+Courier 12 pt, texto justificado, varias páginas y números de página al pie."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pymupdf
+
+LETRAS = "TRWAGMYFPDXBNJZSQVHLCKE"
+
+
+def dni(numero: int) -> str:
+    return f"{numero:08d}{LETRAS[numero % 23]}"
+
+
+def iban_es(ccc: str) -> str:
+    numero = int("".join(str(int(c, 36)) for c in ccc + "ES00"))
+    return f"ES{98 - numero % 97:02d}{ccc}"
+
+
+def agrupar(iban: str) -> str:
+    return " ".join(iban[i:i + 4] for i in range(0, len(iban), 4))
+
+
+DATOS = {
+    "notario": "ALBERTO FICTICIO NOTARIAL",
+    "vendedor": "JUAN EJEMPLO PRUEBAS",
+    "comprador": "MARÍA INVENTADA DE LA SIMULACIÓN",
+    "conyuge": "LUCÍA FALSA MODELO",
+    "dni_vendedor": dni(12345678),
+    "dni_comprador": dni(87654321),
+    "iban": agrupar(iban_es("21000418450200051332")),
+    "catastro": "9872023VH5797S0001WX",
+    "domicilio_vendedor": "calle de los Ensayos número 12, piso 3º, puerta 2ª",
+    "domicilio_comprador": "avenida Imaginaria 45, bajos",
+    "finca": "la calle del Ejemplo número 7, planta 1ª, puerta 4ª, de Sabadell",
+    "fecha": "veintiocho de noviembre de dos mil veintiséis",
+    "fecha_num": "15/03/2010",
+    "telefono": "612 345 678",
+    "email": "juan.ejemplo@correo-ficticio.es",
+    "idufir": "08123000456789",
+    "csv": "ABCD1234EFGH5678",
+}
+
+
+def texto_escritura(d: dict = DATOS) -> list[str]:
+    return [
+        "NÚMERO: 1.234",
+        "COMPRA-VENTA",
+        f"EN BARCELONA, mi residencia, a {d['fecha']}.",
+        f"Ante mí, {d['notario']}, Notario del Ilustre Colegio Notarial de Cataluña,",
+        "COMPARECEN:",
+        f"De una parte, Don {d['vendedor']}, mayor de edad, casado con Doña {d['conyuge']}, "
+        f"jubilado, vecino de Terrassa, con domicilio en {d['domicilio_vendedor']}, y provisto de "
+        f"D.N.I. número {d['dni_vendedor']}. Teléfono {d['telefono']} y correo {d['email']}.",
+        f"Y de otra, Doña {d['comprador']}, mayor de edad, soltera, ingeniera, vecina de Sabadell, "
+        f"con domicilio en {d['domicilio_comprador']}, y provista de D.N.I. número {d['dni_comprador']}.",
+        "INTERVIENEN:",
+        "En su propio nombre y derecho. Les identifico mediante el cotejo de sus respectivos documentos "
+        "de identidad que me exhiben; y asegurando tener y teniendo a mi juicio, la capacidad legal "
+        "necesaria para formalizar esta escritura de COMPRAVENTA,",
+        "EXPONEN:",
+        "PRIMERO.- DESCRIPCIÓN, INSCRIPCIÓN Y TITULARIDAD DE LA FINCA.",
+        f"Que Don {d['vendedor']} es dueño, del pleno dominio y por el título que se dirá, de la "
+        "siguiente FINCA URBANA, que ha sido hasta la fecha su domicilio habitual:",
+        f"- Finca sita en {d['finca']}. Tiene una superficie de ochenta metros cuadrados.",
+        "COEFICIENTE: 5,25 por ciento.",
+        "INSCRIPCIÓN: Registro de la Propiedad número 3 de Sabadell, al tomo 2.345, libro 678, "
+        f"folio 90, finca número 11.223, inscripción 2ª. IDUFIR: {d['idufir']}.",
+        f"REFERENCIA CATASTRAL: {d['catastro']}.",
+        f"TÍTULO.- Le pertenece por compra a Don Pedro Anterior Vendedor, en escritura otorgada el {d['fecha_num']}.",
+        "SEGUNDO.- CARGAS DE LA FINCA. Libre de cargas según nota simple informativa con código "
+        f"seguro de verificación {d['csv']}.",
+        "TERCERO.- Advierto que lo transmitido queda afecto al pago del I.B.I. conforme al artículo 64 "
+        "del Texto Refundido de la Ley de Haciendas Locales (R.D.L. 2/2004, de 5 de marzo).",
+        "PRECIO.- El precio de esta venta es la cantidad de DOSCIENTOS MIL EUROS (200.000,00 €), "
+        f"que se paga mediante transferencia a la cuenta con IBAN {d['iban']} de la parte vendedora.",
+        "El señor EJEMPLO PRUEBAS y la señora INVENTADA DE LA SIMULACIÓN manifiestan su conformidad.",
+        "Los datos serán tratados según la Ley Orgánica 3/2018 de 5 de diciembre de Protección de Datos.",
+        "OTORGAMIENTO Y AUTORIZACIÓN",
+        "Así lo otorgan y firman conmigo. Y yo el Notario, doy fe.",
+    ]
+
+
+def _partir(parrafo: str, max_car: int) -> list[list[str]]:
+    lineas, actual = [], []
+    for palabra in parrafo.split():
+        if actual and len(" ".join(actual + [palabra])) > max_car:
+            lineas.append(actual)
+            actual = []
+        actual.append(palabra)
+    if actual:
+        lineas.append(actual)
+    return lineas
+
+
+def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3) -> Path:
+    """Como Ghostscript en las escrituras reales: cada palabra es un objeto de texto
+    independiente y la justificación se consigue repartiendo el espacio entre palabras."""
+    ruta = Path(ruta)
+    doc = pymupdf.open()
+    parrafos = texto_escritura(datos)
+    cuerpo = parrafos[:8] + parrafos[8:] * repeticiones  # varias páginas
+    tam, interlinea, margen_x, ancho = 12, 13.6, 90, 420
+    ancho_car = 0.6 * tam
+    page, y = None, 0.0
+    for p in cuerpo:
+        lineas = _partir(p, int(ancho // ancho_car))
+        for n, palabras in enumerate(lineas):
+            if page is None or y > 770:
+                page = doc.new_page(width=596, height=842)
+                page.insert_text((290, 815), str(doc.page_count), fontname="cour", fontsize=10)
+                y = 70
+            ultima = n == len(lineas) - 1
+            ocupado = sum(len(w) for w in palabras) * ancho_car
+            huecos = len(palabras) - 1
+            sep = ancho_car if (ultima or huecos == 0) else (ancho - ocupado) / huecos
+            x = margen_x
+            for w in palabras:
+                page.insert_text((x, y), w, fontname="cour", fontsize=tam)
+                x += len(w) * ancho_car + sep
+            y += interlinea
+        y += 6
+    doc.set_metadata({"title": f"Escritura {datos['vendedor']}", "author": datos["notario"]})
+    doc.save(ruta)
+    return ruta
+
+
+if __name__ == "__main__":
+    import sys
+    destino = Path(sys.argv[1] if len(sys.argv) > 1 else "escritura_ficticia.pdf")
+    print(crear_escritura(destino))

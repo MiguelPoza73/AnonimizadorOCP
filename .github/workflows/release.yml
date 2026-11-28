@@ -1,0 +1,52 @@
+name: Tests y publicación del .exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # necesario para crear el Release
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Tests
+        run: python -m pytest
+
+      - name: Construir ejecutable
+        run: pyinstaller --noconfirm --clean anonimizador.spec
+
+      - name: Prueba de humo del .exe
+        shell: pwsh
+        run: |
+          python tests/generar_fixtures.py prueba.pdf
+          $p = Start-Process dist/AnonimizadorEscrituras.exe -ArgumentList "--anonimizar","prueba.pdf","prueba_out.pdf" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode)" }
+          if (-not (Test-Path prueba_out.pdf)) { throw "No se generó el PDF anonimizado" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnonimizadorEscrituras
+          path: dist/AnonimizadorEscrituras.exe
+
+      - name: Publicar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AnonimizadorEscrituras.exe
+          generate_release_notes: true

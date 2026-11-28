@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+.pytest_cache/
+*_anonimizado.pdf
+# Nunca subir escrituras reales: solo la plantilla vacía de tests/datos.
+*.pdf
+!tests/datos/modelo-estandar-de-COMPRAVENTA.pdf

@@ -1,0 +1,184 @@
+"""Notario, comparecientes (PARTE A, PARTE B…) y otras personas citadas."""
+from __future__ import annotations
+
+import re
+import string
+
+from ..documento import TextoDocumento, plegar
+from ..entidades import Hallazgo
+from .comun import NOMBRE, TRATAMIENTO, fin_de_frase, limpiar_nombre, recortar, tiene_contenido
+
+_RE_PERSONA = re.compile(rf"\b{TRATAMIENTO}\s+(?P<n>{NOMBRE})")
+
+_RE_NOTARIO = [
+    # Ante mí, DON JUAN PÉREZ, Notario del Ilustre Colegio…
+    re.compile(rf"\b(?i:ante\s+m[íi])\s*,?\s*(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})\s*,?\s+(?i:notari[oa])\b"),
+    # el Notario Don X / la Notaria Doña X / Notario de Madrid, Don X
+    re.compile(rf"\b(?i:notari[oa])(?:\s+de\s+[^,\n]{{2,40}})?\s*,?\s+{TRATAMIENTO}\s+(?P<n>{NOMBRE})"),
+    # Yo, JUAN PÉREZ, Notario…
+    re.compile(rf"\b(?i:yo)\s*,\s*(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})\s*,\s*(?i:notari[oa])\b"),
+    # como sustituto de su compañero Don X / por imposibilidad de Don X
+    re.compile(rf"\b(?i:sustituci[óo]n|sustitut[oa]|compañer[oa]|imposibilidad\s+accidental)\s+"
+               rf"(?i:de\s+)?(?i:mi\s+|su\s+)?(?i:compañer[oa]\s+)?(?i:(?:el|la)\s+)?(?i:notari[oa]\s+)?"
+               rf"{TRATAMIENTO}\s+(?P<n>{NOMBRE})"),
+]
+
+_RE_LADOS = re.compile(
+    r"\b(?:de\s+una\s+parte|y\s*,?\s*de\s+otra(?:\s+parte)?|de\s+otra(?:\s+parte)?|"
+    r"de\s+la\s+otra|y\s*,?\s*de\s+una\s+tercera(?:\s+parte)?|de\s+tercera\s+parte)\b",
+    re.I)
+_RE_CONYUGE = re.compile(r"(?:casad[oa][^.;]{0,90}?\bcon|c[óo]nyuge|espos[oa])\s*,?\s*$", re.I)
+_RE_FIN_COMPARECEN = re.compile(r"\b(?:INTERVIENEN|INTERVIENE|EXPONEN|EXPONE|DICEN|OTORGAN)\b")
+_RE_DNI_EN_PERSONA = re.compile(
+    r"(?:D\.?\s?N\.?\s?I\.?|N\.?\s?I\.?\s?F\.?|N\.?\s?I\.?\s?E\.?|pasaporte|documento\s+nacional\s+de\s+identidad)"
+    r"[^0-9A-Z]{0,25}?(?:n[úu]mero|n\.?\s?º|n\.?\s?o\.?)?\s*:?\s*"
+    r"(?P<v>[XYZ]?\d{1,2}\.?\d{3}\.?\d{3}\s?-?\s?[A-Z]|[A-Z]{1,3}\d{5,9}[A-Z]?)", re.I)
+_RE_DOMICILIO = re.compile(r"\bdomicilio(?!\s+habitual)(?:\s+(?:en|a\s+efectos\s+de\s+notificaciones\s+en))?\s+", re.I)
+_RE_VECINO = re.compile(rf"\bvecin[oa]s?\s+de\s+(?P<v>[{string.ascii_uppercase}ÁÉÍÓÚÑ][^,;\n]{{1,40}}?)(?=\s*[,;]|\s+y\s)")
+
+_CORTES_DOMICILIO = (r";|\n\n|,\s*(?:y\s+)?(?:provist|con\s+D\.?\s?N|con\s+N\.?\s?I|titular|"
+                     r"de\s+nacionalidad|nacid|con\s+documento)")
+
+
+def _nombre_valido(texto: str) -> bool:
+    letras = [c for c in texto if c.isalpha()]
+    return len(letras) >= 3
+
+
+def _variantes(nombre: str) -> list[str]:
+    """Formas abreviadas con las que se suele volver a citar a una persona."""
+    tokens = nombre.split()
+    principales = [t for t in tokens if t.lower() not in {"de", "del", "la", "las", "los", "y", "i"}]
+    vars_: list[str] = []
+    if len(principales) >= 3:
+        # Apellidos: desde el segundo token principal hasta el final.
+        idx = tokens.index(principales[1])
+        vars_.append(" ".join(tokens[idx:]))
+        # Nombre + primer apellido.
+        idx2 = tokens.index(principales[2])
+        vars_.append(" ".join(tokens[:idx2]))
+    return vars_
+
+
+def detectar_notario(doc: TextoDocumento) -> list[Hallazgo]:
+    res: list[Hallazgo] = []
+    for patron in _RE_NOTARIO:
+        for m in patron.finditer(doc.texto):
+            ini, fin = limpiar_nombre(doc.texto, m.start("n"), m.end("n"))
+            if fin <= ini or not _nombre_valido(doc.texto[ini:fin]):
+                continue
+            valor = doc.texto[ini:fin]
+            res.append(Hallazgo("notario", ini, fin, "[NOTARIO {n}]", plegar(" ".join(valor.split())),
+                                _variantes(" ".join(valor.split()))))
+    return res
+
+
+def detectar_personas(doc: TextoDocumento, excluir: set[str]) -> list[Hallazgo]:
+    """`excluir`: claves plegadas de nombres ya identificados (p. ej. el notario)."""
+    texto = doc.texto
+    res: list[Hallazgo] = []
+    vistos: set[str] = set(excluir)
+
+    m_ini = re.search(r"\bCOMPARECE(?:N)?\b", texto) or re.search(r"\bcomparece(?:n)?\b", texto, re.I)
+    if m_ini:
+        m_fin = _RE_FIN_COMPARECEN.search(texto, m_ini.end())
+        seg_ini, seg_fin = m_ini.end(), (m_fin.start() if m_fin else min(len(texto), m_ini.end() + 4000))
+        res.extend(_comparecientes(doc, seg_ini, seg_fin, vistos))
+
+    # Resto de personas con tratamiento (Don/Doña…) en todo el documento.
+    for m in _RE_PERSONA.finditer(texto):
+        ini, fin = limpiar_nombre(texto, m.start("n"), m.end("n"))
+        if fin <= ini or not _nombre_valido(texto[ini:fin]):
+            continue
+        valor = " ".join(texto[ini:fin].split())
+        clave = plegar(valor)
+        if clave in vistos:
+            continue
+        vistos.add(clave)
+        vistos.update(plegar(v) for v in _variantes(valor))
+        res.append(Hallazgo("personas", ini, fin, "[PERSONA {n}]", clave, _variantes(valor)))
+    return res
+
+
+def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set[str]) -> list[Hallazgo]:
+    texto = doc.texto
+    res: list[Hallazgo] = []
+    cortes = [m.start() for m in _RE_LADOS.finditer(texto, seg_ini, seg_fin)]
+    if not cortes or cortes[0] > seg_ini + 300:
+        cortes.insert(0, seg_ini)
+    limites = list(zip(cortes, cortes[1:] + [seg_fin]))
+
+    letra = 0
+    for lado_ini, lado_fin in limites:
+        personas = []
+        for m in _RE_PERSONA.finditer(texto, lado_ini, lado_fin):
+            ini, fin = limpiar_nombre(texto, m.start("n"), m.end("n"))
+            if fin <= ini or not _nombre_valido(texto[ini:fin]):
+                continue
+            conyuge = bool(_RE_CONYUGE.search(texto[max(lado_ini, m.start() - 120):m.start()]))
+            personas.append((ini, fin, conyuge, m.start()))
+        partes = [p for p in personas if not p[2]]
+        if not partes:
+            continue
+        nombre_lado = string.ascii_uppercase[letra % 26]
+        letra += 1
+        for i, (ini, fin, conyuge, pos) in enumerate(personas):
+            valor = " ".join(texto[ini:fin].split())
+            clave = plegar(valor)
+            if clave in vistos:
+                continue
+            vistos.add(clave)
+            if conyuge:
+                res.append(Hallazgo("personas", ini, fin, "[PERSONA {n}]", clave, _variantes(valor)))
+                continue
+            idx = partes.index((ini, fin, conyuge, pos))
+            etiqueta = f"PARTE {nombre_lado}" + (str(idx + 1) if len(partes) > 1 else "")
+            res.append(Hallazgo("personas", ini, fin, etiqueta, clave, _variantes(valor)))
+
+            vistos.update(plegar(v) for v in _variantes(valor))
+            # Datos de esta persona hasta la siguiente parte (los cónyuges no cortan).
+            sig = next((p[3] for p in personas[i + 1:] if not p[2]), lado_fin)
+            res.extend(_datos_de_persona(doc, fin, sig, etiqueta))
+    return res
+
+
+def _datos_de_persona(doc: TextoDocumento, ini: int, fin: int, etiqueta: str) -> list[Hallazgo]:
+    texto = doc.texto
+    res: list[Hallazgo] = []
+    for m in _RE_DNI_EN_PERSONA.finditer(texto, ini, fin):
+        v = m.group("v")
+        clave = re.sub(r"[\s.\-]", "", v).upper()
+        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[DNI {etiqueta}]", clave))
+    for m in _RE_DOMICILIO.finditer(texto, ini, fin):
+        f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
+        a, b = recortar(texto, m.end(), min(f, fin))
+        if b - a >= 3 and tiene_contenido(texto[a:b]):
+            res.append(Hallazgo("domicilios", a, b, f"[DOMICILIO {etiqueta}]",
+                                plegar(" ".join(texto[a:b].split()))))
+    return res
+
+
+def detectar_domicilios(doc: TextoDocumento) -> list[Hallazgo]:
+    texto = doc.texto
+    res: list[Hallazgo] = []
+    for m in _RE_DOMICILIO.finditer(texto):
+        f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
+        a, b = recortar(texto, m.end(), f)
+        frag = texto[a:b]
+        # "su domicilio habitual" y similares no son direcciones.
+        if b - a < 4 or not tiene_contenido(frag) or not re.search(r"\d|calle|c/|avda|avenida|plaza|paseo|carrer|pla[çc]a|passeig|camino|ronda|urbanizaci",
+                                      plegar(frag)):
+            continue
+        res.append(Hallazgo("domicilios", a, b, "[DOMICILIO {n}]", plegar(" ".join(frag.split()))))
+    for m in _RE_VECINO.finditer(texto):
+        a, b = recortar(texto, m.start("v"), m.end("v"))
+        if b > a:
+            res.append(Hallazgo("domicilios", a, b, "[MUNICIPIO {n}]", plegar(texto[a:b])))
+    # Situación de la finca.
+    for m in re.finditer(r"\b(?:sita|situada|radicada|ubicada|sito|situado)\s+en\s+(?:la\s+|el\s+)?", texto, re.I):
+        f = fin_de_frase(texto, m.end(), 200)
+        a, b = recortar(texto, m.end(), f)
+        if b - a >= 4 and tiene_contenido(texto[a:b]):
+            res.append(Hallazgo("domicilios", a, b, "[DIRECCIÓN FINCA {n}]",
+                                plegar(" ".join(texto[a:b].split()))))
+    return res
