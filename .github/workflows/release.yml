@@ -39,6 +39,10 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode)" }
           if (-not (Test-Path prueba_out.pdf)) { throw "No se generó el PDF anonimizado" }
 
+      - name: Empaquetar en .zip (Chrome bloquea menos los .zip que los .exe sin firmar)
+        shell: pwsh
+        run: Compress-Archive -Path dist/AnonimizadorEscrituras.exe -DestinationPath dist/AnonimizadorEscrituras.zip
+
       - uses: actions/upload-artifact@v4
         with:
           name: AnonimizadorEscrituras
@@ -48,5 +52,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/AnonimizadorEscrituras.exe
+          files: |
+            dist/AnonimizadorEscrituras.zip
+            dist/AnonimizadorEscrituras.exe
           generate_release_notes: true

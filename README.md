@@ -22,9 +22,10 @@ menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE 
 
 ## Uso (usuarios)
 
-1. Descarga `AnonimizadorEscrituras.exe` de la última versión en
-   [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest). No hace falta instalar nada
-   (ni Python ni librerías): todo va dentro del ejecutable.
+1. Descarga **`AnonimizadorEscrituras.zip`** de la última versión en
+   [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest), descomprímelo (clic derecho →
+   *Extraer todo*) y ejecuta `AnonimizadorEscrituras.exe`. No hace falta instalar nada (ni Python ni
+   librerías): todo va dentro del ejecutable. También está disponible el `.exe` suelto.
 2. Ábrelo, arrastra la escritura a la ventana (o pulsa *Seleccionar PDF…*).
 3. **Revisa** la tabla: desmarca lo que no deba ocultarse, cambia el texto sustituto con doble clic o
    añade términos que falten con *+ Añadir término*.
@@ -33,9 +34,15 @@ menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE 
 
 Todo se procesa en el propio equipo: la aplicación no se conecta a internet.
 
-> **Aviso de Windows SmartScreen**: al ser un ejecutable sin firma digital, la primera vez Windows puede
-> mostrar "Windows protegió su PC". Pulsa *Más información → Ejecutar de todas formas*. Si el antivirus
-> corporativo lo bloquea, habrá que pedir a IT que lo autorice o firmar el ejecutable.
+> **Si el navegador o Windows bloquean el programa.** El ejecutable no tiene firma digital y aún lo han
+> descargado pocas personas, así que los navegadores y Windows lo tratan con desconfianza. Es un aviso
+> genérico, no una detección concreta.
+>
+> - **Chrome o Edge bloquean la descarga**: abre `chrome://downloads` (en Edge, `edge://downloads`), busca el
+>   archivo y pulsa *Conservar* (o *⋮ → Descargar archivo no seguro*). Con el `.zip` esto ocurre mucho menos.
+> - **Windows SmartScreen** ("Windows protegió su PC"): pulsa *Más información → Ejecutar de todas formas*.
+> - **El antivirus corporativo lo pone en cuarentena**: pide a IT que lo autorice. La solución definitiva es
+>   firmar el ejecutable con un certificado de firma de código.
 
 ### Limitaciones de la versión 0.1
 
