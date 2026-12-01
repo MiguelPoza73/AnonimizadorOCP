@@ -1,208 +1,306 @@
 # Anonimizador de Escrituras
 
-Programa para Windows que **borra los datos personales** de escrituras notariales y hojas de cotejo en PDF.
+Aplicación de escritorio para Windows que recibe una **escritura notarial** o una **hoja de cotejo** en PDF y
+devuelve **el mismo PDF anonimizado**. Los datos sensibles se **eliminan realmente del archivo** (no se tapan
+con un recuadro) y en su lugar aparece una etiqueta. Todo el proceso se hace en el propio equipo: la
+aplicación no se conecta a internet.
 
-Le das el PDF y te devuelve **una copia anonimizada**: nombres, DNI, domicilios, cuentas, etc. desaparecen
-del archivo y en su lugar aparece una etiqueta como `[PERSONA 1]` o `[DNI]`. El PDF original no se modifica.
+```mermaid
+flowchart LR
+    A["PDF original<br/>(escritura u hoja de cotejo)"] --> B["Anonimizador<br/>(en el propio equipo)"]
+    B --> C["PDF anonimizado<br/>nombre_anonimizado.pdf"]
+    B -.->|opcional| D["Tabla de consulta<br/>etiqueta = dato real (.csv)"]
+```
 
-🔒 **Todo se hace en tu ordenador.** El programa no se conecta a internet y ningún documento sale de tu equipo.
-
----
-
-## Índice
-
-1. [Descargar el programa](#1-descargar-el-programa)
-2. [Abrirlo por primera vez](#2-abrirlo-por-primera-vez)
-3. [Anonimizar un documento](#3-anonimizar-un-documento)
-   - [Paso 1 · Cargar](#paso-1--cargar)
-   - [Paso 2 · Revisar](#paso-2--revisar)
-   - [Paso 3 · Guardar](#paso-3--guardar)
-4. [Qué datos se borran](#4-qué-datos-se-borran)
-5. [Actualizar a una versión nueva](#5-actualizar-a-una-versión-nueva)
-6. [Preguntas frecuentes](#6-preguntas-frecuentes)
-7. [Limitaciones](#7-limitaciones)
-
----
-
-## 1. Descargar el programa
-
-No hay que instalar nada: es un único archivo que se abre con doble clic.
-
-1. Pulsa en este enlace para descargar la última versión:
-
-   ### ⬇️ [Descargar AnonimizadorEscrituras.zip](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.zip)
-
-2. Ve a tu carpeta de **Descargas** y busca `AnonimizadorEscrituras.zip`.
-3. Haz **clic derecho** sobre él → **Extraer todo…** → **Extraer**.
-4. Se abre una carpeta con el archivo **`AnonimizadorEscrituras.exe`**. Ese es el programa.
-5. *(Recomendado)* Muévelo a un sitio cómodo (por ejemplo, el Escritorio o tu carpeta de Documentos).
-
-> 💡 **¿El navegador bloquea la descarga?** Pasa a menudo con programas nuevos que no tienen firma digital;
-> no significa que tenga virus.
-> - **Chrome:** escribe `chrome://downloads` en la barra de direcciones, busca el archivo y pulsa **Conservar**.
-> - **Edge:** escribe `edge://downloads`, pasa el ratón por el archivo, pulsa **⋯** → **Conservar** →
->   **Mostrar más** → **Conservar de todas formas**.
->
-> Si prefieres el programa suelto, sin `.zip`:
-> [AnonimizadorEscrituras.exe](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.exe)
-> (los navegadores lo bloquean más a menudo).
-
----
-
-## 2. Abrirlo por primera vez
-
-1. Haz **doble clic** en `AnonimizadorEscrituras.exe`.
-2. La primera vez Windows puede mostrar un aviso azul: **"Windows protegió su PC"**.
-   Pulsa **Más información** → **Ejecutar de todas formas**. Solo ocurre la primera vez.
-3. El programa tarda unos segundos en abrirse. Verás arriba tres pasos: **1 Cargar › 2 Revisar › 3 Guardar**.
-
-> 💡 Si el antivirus de la empresa lo pone en cuarentena, pide al departamento de informática que lo autorice.
-
----
-
-## 3. Anonimizar un documento
-
-### Paso 1 · Cargar
-
-1. **Elige qué datos quieres borrar** en el recuadro *Datos a anonimizar* (a la derecha).
-   Por defecto están todos marcados ✓, que es lo recomendable. Pulsa sobre una categoría para desmarcarla
-   si quieres que ese tipo de dato se quede visible. El programa recuerda tu elección para la próxima vez.
-2. **Arrastra el PDF** a la zona grande de la izquierda, o pulsa **Seleccionar PDF…** y búscalo.
-3. Espera unos segundos mientras lo analiza.
-
-Sirve tanto para **escrituras** como para **hojas de cotejo**: el programa reconoce qué tipo de documento es.
-
-### Paso 2 · Revisar
-
-Aparece una tabla con **todo lo que el programa ha encontrado**. Nada se ha borrado todavía: este es el
-momento de comprobarlo.
-
-| Columna | Qué significa |
+| Dato | Se sustituye por |
 |---|---|
-| ☑ | Si está marcada, ese dato se borrará. |
-| **Categoría** | Tipo de dato (Personas, Domicilios, DNI…). |
-| **Texto original** | El dato tal como aparece en el documento. |
-| **Se sustituye por** | La etiqueta que lo reemplazará, por ejemplo `[PERSONA 1]`. |
-| **Veces** | Cuántas veces aparece en el documento (se borran todas). |
-| **Páginas** | En qué páginas aparece. |
-
-Lo que puedes hacer:
-
-- **Quitar la marca ☐** de algo que **no** deba borrarse (por ejemplo, si ha detectado como nombre algo
-  que no lo es). Aparecerá tachado.
-- **Cambiar una etiqueta:** haz **doble clic** en la columna *Se sustituye por* y escribe la que quieras
-  (por ejemplo, `VENDEDOR` en lugar de `PARTE A`).
-- **Añadir algo que falte:** pulsa **+ Añadir término**, escribe el texto exactamente como aparece en el
-  documento y pulsa *Añadir*. Se borrarán todas sus apariciones.
-- **Buscar o filtrar:** usa el desplegable de categorías o la casilla *Buscar en la tabla…*.
-
-> ⚠️ Si aparece un aviso amarillo de **páginas escaneadas**, esas páginas son imágenes y el programa todavía
-> no puede leerlas. Tendrás que revisarlas a mano.
-
-Cuando esté todo bien, pulsa **Generar PDF anonimizado →**, elige dónde guardarlo y pulsa *Guardar*.
-Por defecto se llama igual que el original terminado en `_anonimizado.pdf`.
-
-### Paso 3 · Guardar
-
-El programa crea el PDF anonimizado y **lo comprueba automáticamente**:
-
-- ✅ **Verde – "Documento anonimizado correctamente"**: ningún dato marcado queda en el PDF.
-- ❌ **Rojo – "PDF generado con datos pendientes"**: algún dato sigue en el archivo. Aparece la lista. **No lo
-  compartas** sin revisarlo: vuelve a revisar y añádelo, o corrígelo a mano.
-
-Debajo verás la tabla **"Qué hay detrás de cada etiqueta"**: quién es `[PERSONA 1]`, qué es `[CP]`, etc.
-Es solo una tabla de consulta. Los datos se han borrado del PDF y **no se pueden recuperar a partir de él**.
-
-Botones de esta pantalla:
-
-| Botón | Qué hace |
-|---|---|
-| **Abrir PDF** | Abre el documento anonimizado para que lo veas. |
-| **Abrir carpeta** | Abre la carpeta donde se ha guardado. |
-| **Guardar tabla (Excel)…** | Guarda la tabla de consulta en un archivo que se abre con Excel. |
-| **← Volver a revisar** | Vuelve a la tabla del paso 2 **sin crear nada**. Solo si cambias algo y pulsas otra vez *Generar PDF anonimizado* se crea un PDF nuevo. |
-| **Anonimizar otro documento** | Vuelve al principio para cargar otro PDF. |
-
-> 🔐 **Importante:** la tabla guardada en Excel contiene los **datos reales**. Guárdala aparte y **nunca la
-> envíes junto con el PDF anonimizado**: quien tuviera los dos sabría de quién se habla.
-
----
-
-## 4. Qué datos se borran
-
-| Dato | Ejemplo de etiqueta |
-|---|---|
-| Comparecientes (las partes de la escritura) | `PARTE A`, `PARTE B` (`PARTE B1`, `PARTE B2` si hay varios) |
-| Otras personas: cónyuges, administradores, apoderados, representantes, anteriores dueños, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
-| Notario, notaría y su localidad | `[NOTARIO]`, `[NOTARÍA]`, `[RESIDENCIA NOTARIO]` |
+| Comparecientes | `PARTE A`, `PARTE B` (o `PARTE B1`, `PARTE B2` si hay varios en un lado) |
+| Cónyuges, administradores, apoderados, representantes, anteriores titulares, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
+| Notario, notaría y plaza del notario | `[NOTARIO]`, `[NOTARÍA]`, `[RESIDENCIA NOTARIO]` |
 | DNI, NIE, NIF, pasaporte, permiso de residencia | `[DNI PARTE A]`, `[NIE 1]`, `[NIF]`, `[PASAPORTE]` |
-| Domicilios, direcciones, municipio, código postal | `[DOMICILIO PARTE A]`, `[DIRECCIÓN FINCA]`, `[MUNICIPIO]`, `[CP]` |
-| Sociedades y bancos (S.A., S.L., S.L.U., Banco…, Caja…) | `[SOCIEDAD 1]` |
-| Cuentas bancarias e IBAN | `[IBAN 1]`, `[CUENTA 1]` |
+| Domicilios, direcciones, municipio, código postal | `[DOMICILIO PARTE A]`, `[DIRECCIÓN FINCA]`, `[MUNICIPIO 1]`, `[CP]` |
+| Sociedades y bancos (S.A., S.L., S.L.U., Sociedad Limitada, Banco…, Caja…) | `[SOCIEDAD 1]` |
+| IBAN y cuentas | `[IBAN 1]`, `[CUENTA 1]` |
 | Referencia catastral | `[REF. CATASTRAL]` |
-| Datos del Registro (registro, tomo, libro, folio, finca, IDUFIR…) y nº de protocolo | `[REGISTRO]`, `[TOMO]`, `[FINCA Nº]`, `[Nº PROTOCOLO]` |
+| Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO]`, `[TOMO]`, `[FINCA Nº]`, `[Nº PROTOCOLO]`… |
 | Códigos de la hoja de cotejo | `[CUV]`, `[CÓDIGO NOTARÍA]` |
-| Fechas | `[FECHA]` |
+| Fechas (en número o en letra) | `[FECHA]` |
 | Matrículas, teléfonos, correos electrónicos | `[MATRÍCULA]`, `[TELÉFONO]`, `[EMAIL]` |
 
-**No se borran** (a propósito): las fechas de nacimiento, las fechas y números de leyes citadas, los
-importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
+**Se conservan a propósito:** las fechas de nacimiento, las fechas y números de leyes y sentencias citadas,
+los importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
 
-Un mismo dato recibe **siempre la misma etiqueta** en todo el documento, incluidas las menciones abreviadas
-(por ejemplo, si `PEDRO GÓMEZ RUIZ` es `PARTE A`, "el señor GÓMEZ RUIZ" también pasa a ser `PARTE A`).
+El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
+menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE A`).
 
----
+## Uso
 
-## 5. Actualizar a una versión nueva
+### Descarga
 
-El programa **no se actualiza solo**.
+No hay que instalar nada: es un único archivo ejecutable que ya incluye todo lo necesario.
 
-1. Descarga la última versión con el [enlace de descarga](#1-descargar-el-programa) (siempre lleva a la más reciente).
-2. Extrae el `.zip` y **sustituye** el `AnonimizadorEscrituras.exe` antiguo por el nuevo (o borra el viejo).
-3. Tus preferencias se conservan.
+| Archivo | Enlace (siempre apunta a la última versión) |
+|---|---|
+| **AnonimizadorEscrituras.zip** (recomendado) | [Descargar .zip](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.zip) |
+| AnonimizadorEscrituras.exe | [Descargar .exe](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.exe) |
 
-La versión que tienes aparece abajo a la derecha de la ventana. Las novedades de cada versión están en
-[Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases).
+1. Descarga el `.zip` y búscalo en la carpeta **Descargas**.
+2. Clic derecho sobre él → **Extraer todo…** → **Extraer**.
+3. Haz doble clic en **`AnonimizadorEscrituras.exe`**.
 
----
+Las novedades de cada versión están en [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases).
 
-## 6. Preguntas frecuentes
+> **Si el navegador o Windows bloquean el programa.** El ejecutable no tiene firma digital y aún lo han
+> descargado pocas personas, así que los navegadores y Windows lo tratan con desconfianza. Es un aviso
+> genérico, no una detección concreta.
+>
+> | Aviso | Qué hacer |
+> |---|---|
+> | Chrome bloquea la descarga | Abre `chrome://downloads`, busca el archivo y pulsa *Conservar*. |
+> | Edge bloquea la descarga | Abre `edge://downloads`, pulsa *⋯* → *Conservar* → *Mostrar más* → *Conservar de todas formas*. |
+> | "Windows protegió su PC" (SmartScreen) | Pulsa *Más información* → *Ejecutar de todas formas*. Solo la primera vez. |
+> | El antivirus de la empresa lo pone en cuarentena | Pide a informática que lo autorice. |
+>
+> Con el `.zip` los bloqueos ocurren mucho menos que con el `.exe` suelto.
 
-**¿Se modifica mi PDF original?**
-No. Siempre se crea un archivo nuevo.
+### Flujo de trabajo
 
-**¿Se puede "des-anonimizar" el PDF?**
-No. Los datos se eliminan de verdad del archivo, no se tapan con un recuadro: no se pueden recuperar
-copiando el texto ni con programas de edición. Si necesitas el documento con los datos, usa el original.
+La aplicación tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
 
-**¿Para qué sirve entonces la tabla de Excel?**
-Para consultar qué dato real hay detrás de cada etiqueta sin tener que abrir el original. Es información
-confidencial: guárdala aparte.
+```mermaid
+flowchart TD
+    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar el PDF"] --> B["Análisis automático"]
+    B --> C["<b>2 · Revisar</b><br/>tabla con todo lo detectado"]
+    C -->|"desmarcar, editar etiqueta,<br/>añadir término"| C
+    C -->|"Generar PDF anonimizado"| D["Borrado de los datos<br/>y verificación del PDF"]
+    D --> E{"¿Queda algún dato?"}
+    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>documento anonimizado correctamente"]
+    E -->|Sí| G["<b>3 · Guardar</b> (rojo)<br/>lista de datos pendientes"]
+    F --> H["Tabla de consulta:<br/>qué hay detrás de cada etiqueta"]
+    G --> H
+    H -->|"Volver a revisar<br/>(no crea nada)"| C
+    H -->|"Guardar tabla (Excel)"| I["archivo .csv aparte"]
+    H -->|"Anonimizar otro documento"| A
+```
 
-**He generado el PDF y me he dado cuenta de que falta algo. ¿Empiezo de nuevo?**
-No hace falta. Pulsa **← Volver a revisar**, corrige la tabla (o usa *+ Añadir término*) y pulsa otra vez
-**Generar PDF anonimizado**. Puedes sobrescribir el anterior o guardarlo con otro nombre.
+1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF a la
+   ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo.
+2. **Revisar.** La tabla muestra cada dato detectado: categoría, texto original, etiqueta que lo sustituirá,
+   cuántas veces aparece y en qué páginas. Nada se ha borrado todavía.
+   - Quita la marca de lo que **no** deba ocultarse.
+   - Doble clic en *Se sustituye por* para cambiar la etiqueta.
+   - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
+3. **Generar.** Pulsa *Generar PDF anonimizado* y elige dónde guardarlo (por defecto,
+   `<nombre>_anonimizado.pdf`). El original nunca se modifica.
+4. **Verificación.** La aplicación vuelve a leer el PDF generado. En verde, ningún dato marcado queda en el
+   archivo; en rojo, muestra los que siguen presentes: no lo compartas sin revisarlo.
+5. **Tabla de consulta.** La pantalla final muestra qué dato real hay detrás de cada etiqueta (quién es
+   `[PERSONA 1]`, qué es `[CP]`…). Es solo informativa: el PDF anonimizado es irreversible.
+   - *Volver a revisar* te devuelve a la tabla del paso 2 **sin crear nada**. Solo si cambias algo y pulsas
+     otra vez *Generar PDF anonimizado* se crea un PDF nuevo.
+   - *Guardar tabla (Excel)…* la guarda en un `.csv` aparte.
 
-**Ha borrado algo que no debía.**
-Vuelve a revisar, quita la marca ☐ de esa fila y genera el PDF de nuevo.
+> **Importante.** La tabla de consulta contiene los datos reales. Guárdala aparte y no la envíes junto con
+> el PDF anonimizado: quien tuviera los dos sabría de quién se habla.
 
-**Hay una etiqueta que sale como `[*]`.**
-La etiqueta no cabía en el hueco (pasa en casillas pequeñas de las hojas de cotejo). El dato está borrado
-igualmente; consulta en la tabla cuál era.
+### Actualizar a una versión nueva
 
-**¿Necesita internet?**
-No. Todo el proceso es local.
+La aplicación no se actualiza sola: descarga la nueva versión con los enlaces de arriba y sustituye el
+`.exe` anterior. Las preferencias se conservan. La versión instalada aparece abajo a la derecha de la ventana.
 
----
+### Limitaciones de la versión 0.2
 
-## 7. Limitaciones
+- Solo se trata el **texto digital**. Las páginas escaneadas se señalan como aviso y deben revisarse a mano
+  (el OCR llegará en una versión posterior).
+- La detección se basa en las fórmulas habituales de escrituras y hojas de cotejo. **Revisa siempre la
+  tabla** antes de generar: es la garantía final.
 
-- **Páginas escaneadas:** solo se trata el texto digital. Si una página es una imagen (un escaneo o una
-  fotocopia), el programa avisa y hay que revisarla a mano. El reconocimiento de texto en imágenes (OCR)
-  llegará en una versión posterior.
-- **Revisa siempre la tabla** antes de generar. El programa reconoce las fórmulas habituales de escrituras y
-  hojas de cotejo, pero cada documento es distinto: tu revisión es la garantía final.
+## Cómo funciona
 
----
+El proceso completo ocurre en cinco fases, todas en local:
 
-<sub>Documentación técnica y de desarrollo: [docs/TECNICO.md](docs/TECNICO.md).</sub>
+```mermaid
+flowchart TD
+    P["PDF original"] --> F1
+    F1["<b>1. Extracción</b><br/>texto completo + posición exacta<br/>(página, x, y, tamaño) de cada carácter"] --> T{"¿Tipo de documento?"}
+    T -->|"Escritura (texto corrido)"| F2a["<b>2. Detección por texto</b><br/>anclas notariales + patrones + validación"]
+    T -->|"Hoja de cotejo (formulario)"| F2b["<b>2. Detección por casillas</b><br/>cada casilla se empareja con su rótulo"]
+    F2a --> F3
+    F2b --> F3
+    F3["<b>3. Consolidación</b><br/>agrupa, etiqueta de forma consistente<br/>y propaga a todo el documento"] --> F4
+    F4["<b>4. Revisión humana</b><br/>confirmar, desmarcar, editar, añadir"] --> F5
+    F5["<b>5. Redacción + verificación</b><br/>borra el texto, escribe la etiqueta,<br/>limpia metadatos y comprueba"] --> R["PDF anonimizado"]
+```
+
+### 1. Extracción del texto con coordenadas
+
+Las escrituras suelen estar **justificadas palabra a palabra**: cada palabra es un objeto de texto
+independiente dentro del PDF, así que la noción de "línea" que da el propio PDF no es fiable.
+`core/documento.py` recoge todos los glifos (caracteres dibujados) de cada página, los agrupa por línea base,
+los ordena por posición horizontal y **reconstruye los espacios** a partir de la separación real entre
+caracteres. También:
+
+- elimina la "negrita simulada" (el mismo carácter impreso dos veces casi en el mismo sitio);
+- descarta los números de página de cabecera y pie, para que una frase que sigue en la página siguiente no
+  quede cortada;
+- genera una versión "plegada" del texto (minúsculas, sin tildes) con la misma longitud, para buscar sin
+  importar mayúsculas ni acentos.
+
+Así cada carácter del texto sabe en qué página y en qué rectángulo está, y cualquier dato detectado se puede
+localizar exactamente en el PDF, aunque ocupe varias líneas o páginas.
+
+### 2. Detección
+
+Cada tipo de dato tiene su detector en `core/detectores/`. Aprovechan que el lenguaje notarial es muy
+formulario:
+
+- **Notario**: "Ante mí, *NOMBRE*, Notario…", "el Notario Don *NOMBRE*", "como sustituto de su compañero…".
+- **Comparecientes**: se localiza el bloque entre `COMPARECEN` e `INTERVIENEN`/`EXPONEN` y se divide en lados
+  por "De una parte" / "Y de otra". Cada lado es una letra (`PARTE A`, `PARTE B`…). Quien aparece tras
+  "casado con" se trata como cónyuge (`[PERSONA n]`), no como parte. El DNI y el domicilio que siguen a cada
+  compareciente se vinculan a él (`[DNI PARTE A]`).
+- **Otras personas**: cualquier nombre precedido de Don/Doña/D./Dª/Sr./Sra., los administradores y
+  representantes ("su apoderado, *NOMBRE*", "Administrador único: *NOMBRE*") y los colindantes ("linda con la
+  de *NOMBRE*"). "*A* y *B*" se separa en dos personas si ambas tienen nombre y apellido.
+- **Identificadores** con **validación matemática** para evitar falsos positivos: letra de control del
+  DNI/NIE, dígito de control del CIF, módulo 97 del IBAN, dígitos de control del CCC, estructura de 20
+  caracteres de la referencia catastral.
+- **Fechas** en número y en letra ("veintiocho de noviembre de dos mil veintiséis"). Se ignoran las que
+  pertenecen a una norma o sentencia citada en la misma frase (Ley, Real Decreto, BOE, STS…) y las de
+  nacimiento.
+- **Datos registrales**: Registro de la Propiedad, tomo, libro, folio, finca, inscripción, IDUFIR/CRU,
+  CSV/código de verificación, número de protocolo (también de escrituras citadas), hoja del Registro
+  Mercantil, número del papel notarial y plaza del notario ("En Alicante, mi residencia").
+- **Domicilios**: "con domicilio en…", "vecino de…", "finca sita en…", "ubicación es en…", y cualquier
+  "Calle/Avenida/Plaza… *Nombre*, número N", cortando en el punto final real (sin confundirlo con
+  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas.
+- **Sociedades**: por su forma jurídica (S.A., S. L., SLU, S.A.U., Sociedad Limitada, Cooperativa de
+  Crédito…) y bancos y cajas aunque se citen sin ella. Se conservan Banco de España y similares.
+- **Matrículas, permisos de residencia, pasaportes, teléfonos y correos.**
+- **Hojas de cotejo** (`core/detectores/formulario.py`): son formularios, así que no se leen como texto
+  sino por geometría. Cada casilla (rectángulo blanco o con borde) se empareja con su rótulo, encima o a
+  la izquierda, y el rótulo decide: Notaría, Notario, CC, CUV, Nº de protocolo, fechas de autorización y
+  adquisición, Vendedor/Comprador/Acreedor/Deudor/Hipotecante/Poderdante/Apoderado/Nombre/Razón social,
+  documento, CP, nombre de vía, número, planta, puerta, municipio, provincia, datos registrales… Se
+  conservan los rótulos, el tipo de vía, la nacionalidad, los importes y la fecha de nacimiento.
+
+Los huecos de plantilla (`*`, "la calle *") se descartan.
+
+#### Cómo se lee una hoja de cotejo
+
+En una hoja de cotejo los datos no van en frases sino en casillas. Al leer el texto por líneas, las columnas
+se mezclan ("Notario D/Dª: Miguel Roca Barrufet CUV: 9707325" sale en una sola línea), así que se trabaja con
+la geometría de la página:
+
+```mermaid
+flowchart LR
+    subgraph pagina["Página"]
+        R1["Rótulo<br/>«Notario D/Dª:»"] --- C1["Casilla<br/>Miguel Roca Barrufet"]
+        R2["Rótulo<br/>«NOMBRE DE VÍA»"] --- C2["Casilla<br/>SERRANO"]
+        R3["Rótulo<br/>«Nacionalidad»"] --- C3["Casilla<br/>España"]
+    end
+    C1 --> E1["[NOTARIO]"]
+    C2 --> E2["[VÍA 1]"]
+    C3 --> E3["se conserva"]
+```
+
+1. Se localizan las **casillas**: rectángulos blancos, o con borde, que contienen texto.
+2. A cada casilla se le busca su **rótulo**: el texto que tiene justo encima o a su izquierda. Si a la
+   izquierda hay otra casilla (por ejemplo, el número de orden "3" antes de "DIVARIAN PROPIEDAD, S.A"), se
+   hereda el rótulo de esa.
+3. **El rótulo decide**: según una lista de reglas, el contenido se anonimiza con una etiqueta concreta o se
+   conserva. Si el valor lleva forma jurídica es una sociedad; si no, una persona.
+
+### 3. Consolidación y propagación
+
+`core/analizador.py` une los hallazgos en **entidades** (un mismo dato = una entidad). Después:
+
+- **Propaga**: busca cada valor en todo el documento, también sus variantes abreviadas (apellidos,
+  nombre + primer apellido), para que ninguna mención quede sin sustituir. Si dos personas comparten
+  apellidos, esa variante se descarta por ambigua.
+- **Numera** las etiquetas genéricas por orden de aparición (`[PERSONA 1]`, `[PERSONA 2]`).
+- **Resuelve solapes**: si dos datos se pisan, gana el más largo y se amplía para cubrir ambos, de modo que
+  nunca queda un fragmento a la vista.
+
+### 4. Revisión
+
+La interfaz muestra la tabla de entidades con su categoría, texto original, sustituto, número de
+apariciones y páginas. Nada se modifica hasta que el usuario pulsa *Generar*. Tras generar, la tabla de
+consulta (`core/correspondencias.py`) muestra la relación etiqueta → dato real y puede exportarse a CSV.
+
+### 5. Redacción y verificación
+
+`core/redactor.py` usa la **redacción nativa de PyMuPDF**: los caracteres se eliminan del flujo de contenido
+del PDF (no se dibuja un recuadro encima), así que el dato no se puede recuperar copiando el texto ni con
+herramientas de edición. Después:
+
+- escribe la etiqueta en Courier (la tipografía de las escrituras), alineada con la línea base original y
+  ajustando el tamaño al hueco disponible;
+- vacía metadatos y XMP, y elimina anotaciones, formularios, adjuntos y marcadores;
+- guarda con recolección de basura (`garbage=4`), para que no queden objetos antiguos dentro del archivo;
+- comprueba que ningún carácter que no debía tocarse se ha movido o borrado.
+
+Por último, `core/verificador.py` **vuelve a leer el PDF generado** y comprueba que ningún dato marcado sigue
+presente en el texto ni en los metadatos. Si quedara alguno, la aplicación lo muestra en rojo.
+
+## Herramientas empleadas
+
+| Herramienta | Uso |
+|---|---|
+| [Python 3.12](https://www.python.org/) | Lenguaje de la aplicación |
+| [PyMuPDF](https://pymupdf.readthedocs.io/) (MuPDF) | Lectura del PDF con coordenadas de cada carácter, redacción real del texto, escritura de etiquetas y limpieza de metadatos |
+| [PySide6](https://doc.qt.io/qtforpython/) (Qt 6) | Interfaz gráfica: ventana, arrastrar y soltar, tabla de revisión, trabajo en segundo plano (`QThread`) |
+| Qt Style Sheets (`tema.qss`) | Estética de la interfaz: paleta azul, tarjetas, chips y botones |
+| `re`, `unicodedata` (biblioteca estándar) | Patrones de detección y normalización de mayúsculas y tildes |
+| [PyInstaller](https://pyinstaller.org/) | Empaquetado en un único `.exe` que incluye Python y todas las librerías |
+| [Pillow](https://python-pillow.org/) | Generación del icono `.ico` multirresolución (solo en desarrollo) |
+| [pytest](https://pytest.org/) | Tests unitarios y de extremo a extremo con escrituras ficticias |
+| [GitHub Actions](https://docs.github.com/actions) | Integración continua: tests, construcción del `.exe`, prueba de humo y publicación en Releases |
+
+## Desarrollo
+
+```powershell
+git clone https://github.com/MiguelPoza73/AnonimizadorOCP.git
+cd AnonimizadorOCP
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements-dev.txt
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python -m anonimizador          # abrir la aplicación
+.\.venv\Scripts\python -m pytest                # tests
+.\.venv\Scripts\python tests\generar_fixtures.py ejemplo.pdf   # escritura ficticia de prueba
+```
+
+Modo sin interfaz (útil para pruebas): `AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf]`
+(código de salida 0 = correcto, 1 = error, 2 = datos pendientes tras la verificación).
+
+### Estructura
+
+```
+src/anonimizador/
+  core/documento.py      Texto del PDF con la posición de cada carácter (tolera texto justificado palabra a palabra)
+  core/detectores/       Reglas por tipo de dato (personas, fechas, identificadores, registro…)
+                         y formulario.py para las hojas de cotejo
+  core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
+  core/correspondencias.py  Tabla de consulta etiqueta → dato real y exportación a CSV
+  core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
+  core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato
+  gui/                   Interfaz PySide6 (tema.qss = estilo visual)
+tests/                   Tests y generador de escrituras ficticias
+```
+
+### Publicar una versión
+
+1. Actualiza la versión en `src/anonimizador/__init__.py` y `version_info.txt`.
+2. `git tag vX.Y.Z && git push origin vX.Y.Z`
+3. GitHub Actions ejecuta los tests, construye el `.exe`, lo prueba y lo adjunta al Release.
+
+Para construirlo en local: `.\.venv\Scripts\pyinstaller anonimizador.spec` → `dist\AnonimizadorEscrituras.exe`.
+
+> **Nunca subas escrituras reales al repositorio.** `.gitignore` excluye todos los PDF salvo la plantilla
+> vacía de `tests/datos`.
+
+### Licencias
+
+Usa [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL-3.0) y [PySide6](https://doc.qt.io/qtforpython/) (LGPL-3.0).
+Para uso interno no plantea problemas. Distribuir el ejecutable fuera de la empresa con el código cerrado
+requeriría una licencia comercial de PyMuPDF.
