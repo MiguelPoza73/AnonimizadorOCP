@@ -38,6 +38,10 @@ Novedades de cada versión en [Releases](https://github.com/MiguelPoza73/Anonimi
    añade términos que falten con *+ Añadir término*.
 4. Pulsa *Generar PDF anonimizado*. Por defecto se guarda como `<nombre>_anonimizado.pdf`; el original nunca se modifica.
 5. La aplicación **verifica** el PDF generado y avisa si algún dato marcado siguiera presente.
+6. En la pantalla final verás la **tabla de correspondencias** (qué dato real hay detrás de cada etiqueta:
+   quién es `[PERSONA 1]`, qué es `[CP]`…). Puedes *Volver a revisar* para corregir y generar de nuevo, o
+   *Guardar correspondencias…* en un `.csv` que se abre con Excel. Ese archivo contiene los datos reales:
+   guárdalo aparte y no lo envíes junto con el PDF anonimizado.
 
 Todo se procesa en el propio equipo: la aplicación no se conecta a internet.
 
@@ -207,6 +211,7 @@ src/anonimizador/
   core/detectores/       Reglas por tipo de dato (personas, fechas, identificadores, registro…)
                          y formulario.py para las hojas de cotejo
   core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
+  core/correspondencias.py  Tabla etiqueta → dato real y exportación a CSV
   core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
   core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato
   gui/                   Interfaz PySide6 (tema.qss = estilo visual)

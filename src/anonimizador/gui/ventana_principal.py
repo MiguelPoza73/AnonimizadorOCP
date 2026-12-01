@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication,QComboBox, QDialo
 
 from .. import __version__
 from ..core.analizador import TODAS, Analisis, analizar
+from ..core.correspondencias import (correspondencias, exportar_csv, rango_paginas,
+                                     ruta_correspondencias_por_defecto)
 from ..core.entidades import CATEGORIAS
 from ..core.redactor import Resultado, anonimizar, ruta_salida_por_defecto
 from .iconos import icono_alerta, icono_app, icono_ok, qicon_app
@@ -235,18 +237,21 @@ class VentanaPrincipal(QMainWindow):
     def _pagina_resultado(self) -> QWidget:
         w = QWidget()
         c = QVBoxLayout(w)
-        c.setContentsMargins(60, 28, 60, 28)
-        tarjeta = Tarjeta()
-        tarjeta.capa.setAlignment(Qt.AlignHCenter)
-        tarjeta.capa.setSpacing(12)
+        c.setContentsMargins(40, 20, 40, 20)
+        c.setSpacing(12)
+
+        # Estado del PDF generado.
+        estado = Tarjeta()
+        fila = QHBoxLayout()
+        fila.setSpacing(16)
         self.res_icono = QLabel()
-        self.res_icono.setAlignment(Qt.AlignCenter)
+        self.res_icono.setAlignment(Qt.AlignTop)
+        textos = QVBoxLayout()
+        textos.setSpacing(4)
         self.res_titulo = QLabel()
-        self.res_titulo.setObjectName("zonaTitulo")
-        self.res_titulo.setAlignment(Qt.AlignCenter)
+        self.res_titulo.setObjectName("tituloTarjeta")
         self.res_ruta = QLabel()
         self.res_ruta.setObjectName("ayuda")
-        self.res_ruta.setAlignment(Qt.AlignCenter)
         self.res_ruta.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.res_ruta.setWordWrap(True)
         self.res_estado = QLabel()
@@ -254,31 +259,73 @@ class VentanaPrincipal(QMainWindow):
         self.res_avisos = QLabel()
         self.res_avisos.setObjectName("aviso")
         self.res_avisos.setWordWrap(True)
+        for x in (self.res_titulo, self.res_ruta, self.res_estado, self.res_avisos):
+            textos.addWidget(x)
+        fila.addWidget(self.res_icono)
+        fila.addLayout(textos, 1)
+        estado.capa.addLayout(fila)
+        c.addWidget(estado)
+
+        # Correspondencias: qué hay detrás de cada etiqueta.
+        corr = Tarjeta()
+        cab = QHBoxLayout()
+        info = QVBoxLayout()
+        info.setSpacing(2)
+        t = QLabel("Correspondencias")
+        t.setObjectName("tituloTarjeta")
+        ayuda = QLabel("Qué dato real hay detrás de cada etiqueta. No forma parte del PDF anonimizado: "
+                       "si la guardas, custódiala como el documento original.")
+        ayuda.setObjectName("ayuda")
+        ayuda.setWordWrap(True)
+        info.addWidget(t)
+        info.addWidget(ayuda)
+        cab.addLayout(info, 1)
+        self.res_filtro = QLineEdit()
+        self.res_filtro.setPlaceholderText("Buscar etiqueta o dato…")
+        self.res_filtro.setClearButtonEnabled(True)
+        self.res_filtro.setFixedWidth(200)
+        self.res_filtro.textChanged.connect(self._filtrar_correspondencias)
+        cab.addWidget(self.res_filtro, 0, Qt.AlignBottom)
+        corr.capa.addLayout(cab)
+
+        self.tabla_corr = QTableWidget(0, 5)
+        self.tabla_corr.setHorizontalHeaderLabels(["Etiqueta", "Texto original", "Categoría", "Veces", "Páginas"])
+        self.tabla_corr.verticalHeader().hide()
+        self.tabla_corr.setAlternatingRowColors(True)
+        self.tabla_corr.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tabla_corr.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.tabla_corr.setShowGrid(False)
+        self.tabla_corr.verticalHeader().setDefaultSectionSize(30)
+        h = self.tabla_corr.horizontalHeader()
+        h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(1, QHeaderView.Stretch)
+        for col in (2, 3, 4):
+            h.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        corr.capa.addWidget(self.tabla_corr, 1)
+        c.addWidget(corr, 1)
 
         botones = QHBoxLayout()
-        botones.addStretch()
+        b_revisar = QPushButton("←  Volver a revisar")
+        b_revisar.setToolTip("Corregir la selección y generar de nuevo el PDF")
+        b_revisar.clicked.connect(lambda: self._ir(1))
+        b_otra = QPushButton("Anonimizar otro documento")
+        b_otra.clicked.connect(self._reiniciar)
+        b_csv = QPushButton("Guardar correspondencias…")
+        b_csv.setToolTip("Exporta la tabla a un archivo aparte (se abre con Excel)")
+        b_csv.clicked.connect(self._guardar_correspondencias)
+        b_carpeta = QPushButton("Abrir carpeta")
+        b_carpeta.clicked.connect(self._abrir_carpeta)
         b_abrir = QPushButton("Abrir PDF")
         b_abrir.setObjectName("primario")
         b_abrir.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._salida))))
-        b_carpeta = QPushButton("Abrir carpeta")
-        b_carpeta.clicked.connect(self._abrir_carpeta)
-        b_otra = QPushButton("Anonimizar otra escritura")
-        b_otra.clicked.connect(self._reiniciar)
-        for b in (b_abrir, b_carpeta, b_otra):
+        for b in (b_revisar, b_otra):
             b.setCursor(Qt.PointingHandCursor)
             botones.addWidget(b)
         botones.addStretch()
-
-        tarjeta.capa.addStretch()
-        for x in (self.res_icono, self.res_titulo, self.res_ruta):
-            tarjeta.capa.addWidget(x)
-        tarjeta.capa.addSpacing(6)
-        tarjeta.capa.addWidget(self.res_estado)
-        tarjeta.capa.addWidget(self.res_avisos)
-        tarjeta.capa.addSpacing(10)
-        tarjeta.capa.addLayout(botones)
-        tarjeta.capa.addStretch()
-        c.addWidget(tarjeta)
+        for b in (b_csv, b_carpeta, b_abrir):
+            b.setCursor(Qt.PointingHandCursor)
+            botones.addWidget(b)
+        c.addLayout(botones)
         return w
 
     # ================================================================ acciones
@@ -353,7 +400,7 @@ class VentanaPrincipal(QMainWindow):
             paginas = sorted({p for a_, b_ in ent.ocurrencias for p in a.texto.paginas(a_, b_)})
             veces = QTableWidgetItem(str(len(ent.ocurrencias)))
             veces.setTextAlignment(Qt.AlignCenter)
-            pags = QTableWidgetItem(_rango(paginas))
+            pags = QTableWidgetItem(rango_paginas(paginas))
             for it in (cat, original, veces, pags):
                 it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
             for col, it in enumerate((marca, cat, original, sustituto, veces, pags)):
@@ -460,7 +507,7 @@ class VentanaPrincipal(QMainWindow):
         self.res_ruta.setText(str(r.ruta_salida))
         if r.correcto:
             self.res_icono.setPixmap(icono_ok(88))
-            self.res_titulo.setText("Escritura anonimizada correctamente")
+            self.res_titulo.setText("Documento anonimizado correctamente")
             self.res_estado.setObjectName("ok")
             self.res_estado.setText(f"✓  Verificación superada: se han sustituido {r.sustituciones} apariciones "
                                     "y ningún dato marcado queda en el texto ni en los metadatos del PDF.")
@@ -475,9 +522,54 @@ class VentanaPrincipal(QMainWindow):
         self.res_avisos.setText("⚠  " + "\n⚠  ".join(r.avisos))
         self.res_avisos.setVisible(bool(r.avisos))
         for lbl in (self.res_estado, self.res_avisos):  # etiquetas con salto de línea y padding
-            ancho = self.paginas.width() - 140
+            ancho = self.paginas.width() - 200
             lbl.setMinimumHeight(lbl.heightForWidth(ancho) + 8)
+        self._rellenar_correspondencias()
         self._ir(2)
+
+    def _rellenar_correspondencias(self) -> None:
+        self.tabla_corr.setRowCount(0)
+        for fila, c in enumerate(correspondencias(self.analisis)):
+            self.tabla_corr.insertRow(fila)
+            etiqueta = QTableWidgetItem(c.etiqueta)
+            f = etiqueta.font()
+            f.setBold(True)
+            etiqueta.setFont(f)
+            original = QTableWidgetItem(c.original)
+            original.setToolTip(c.original)
+            cat = QTableWidgetItem(c.categoria)
+            clave = next((k for k, v in CATEGORIAS.items() if v[0] == c.categoria), "")
+            cat.setForeground(QBrush(QColor(COLORES.get(clave, "#1E2B3A"))))
+            veces = QTableWidgetItem(str(c.veces))
+            veces.setTextAlignment(Qt.AlignCenter)
+            for col, it in enumerate((etiqueta, original, cat, veces, QTableWidgetItem(c.paginas))):
+                self.tabla_corr.setItem(fila, col, it)
+        self.res_filtro.clear()
+
+    def _filtrar_correspondencias(self) -> None:
+        txt = self.res_filtro.text().strip().lower()
+        for fila in range(self.tabla_corr.rowCount()):
+            celdas = (self.tabla_corr.item(fila, col).text().lower() for col in (0, 1, 2))
+            self.tabla_corr.setRowHidden(fila, bool(txt) and not any(txt in c for c in celdas))
+
+    def _guardar_correspondencias(self) -> None:
+        propuesta = ruta_correspondencias_por_defecto(self._salida)
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar tabla de correspondencias", str(propuesta),
+                                              "Tabla para Excel (*.csv)")
+        if not ruta:
+            return
+        ruta = Path(ruta)
+        if ruta.suffix.lower() != ".csv":
+            ruta = ruta.with_suffix(".csv")
+        try:
+            exportar_csv(self.analisis, ruta)
+        except OSError as e:
+            QMessageBox.warning(self, "No se pudo guardar", f"No se pudo guardar la tabla:\n{e}")
+            return
+        QMessageBox.information(
+            self, "Correspondencias guardadas",
+            f"Guardadas en:\n{ruta}\n\nEste archivo contiene los datos reales. No lo envíes junto con el "
+            "PDF anonimizado: guárdalo aparte, con el mismo cuidado que el documento original.")
 
     def _abrir_carpeta(self) -> None:
         if sys.platform == "win32":
@@ -490,17 +582,3 @@ class VentanaPrincipal(QMainWindow):
         self.tabla.setRowCount(0)
         self._ir(0)
 
-
-def _rango(paginas: list[int]) -> str:
-    """[1,2,3,5] -> '1-3, 5'"""
-    if not paginas:
-        return ""
-    trozos, ini, prev = [], paginas[0], paginas[0]
-    for p in paginas[1:] + [None]:
-        if p is not None and p == prev + 1:
-            prev = p
-            continue
-        trozos.append(str(ini) if ini == prev else f"{ini}-{prev}")
-        if p is not None:
-            ini = prev = p
-    return ", ".join(trozos)

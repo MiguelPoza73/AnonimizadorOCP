@@ -225,10 +225,10 @@ def detectar_formulario(texto: TextoDocumento, casillas: list[Casilla]) -> list[
                 continue  # número de orden del sujeto
             if _FORMA.search(valor) or re.search(r"\b(?:banco|caja|caixa)\b", plegar(valor)):
                 base = _hallazgo_sociedad(texto.texto, rangos[0][0], rangos[-1][1], valor)
-                res += [Hallazgo("sociedades", a, b, base.etiqueta, base.clave, base.variantes) for a, b in rangos]
+                res += [Hallazgo("sociedades", a, b, base.etiqueta, base.clave, base.variantes, valor) for a, b in rangos]
             else:
                 clave = plegar(valor).lower()
-                res += [Hallazgo("personas", a, b, "[PERSONA {n}]", clave, _variantes(valor)) for a, b in rangos]
+                res += [Hallazgo("personas", a, b, "[PERSONA {n}]", clave, _variantes(valor), valor) for a, b in rangos]
             continue
         if categoria == "documento":
             m = re.search(r"([A-Z0-9][A-Z0-9.\-]{4,})\s*$", valor)
@@ -245,7 +245,7 @@ def detectar_formulario(texto: TextoDocumento, casillas: list[Casilla]) -> list[
                     res.append(Hallazgo("documentos", a + k, a + k + len(m.group(1)), f"[{tipo} {{n}}]", num))
             continue
         clave = f"{etiqueta}:{plegar(valor)}" if "{n}" not in etiqueta else plegar(valor)
-        res += [Hallazgo(categoria, a, b, etiqueta, clave) for a, b in rangos]
+        res += [Hallazgo(categoria, a, b, etiqueta, clave, valor=valor) for a, b in rangos]
     return res
 
 

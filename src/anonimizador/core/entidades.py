@@ -32,6 +32,7 @@ class Hallazgo:
     etiqueta: str  # puede contener "{n}" para numerar automáticamente
     clave: str | None = None  # agrupa hallazgos de la misma entidad
     variantes: list[str] = field(default_factory=list)  # textos extra a buscar
+    valor: str | None = None  # texto completo si el dato ocupa varios trozos (casilla de dos líneas)
 
 
 @dataclass

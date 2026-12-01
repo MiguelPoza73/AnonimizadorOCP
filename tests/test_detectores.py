@@ -237,3 +237,17 @@ def test_hoja_de_cotejo(tmp_path):
     # Las dos menciones del comprador comparten etiqueta.
     lucia = next(e for e in a.entidades if e.valor == "LUCIA FALSA MODELO")
     assert len(lucia.ocurrencias) == 2
+
+
+def test_correspondencias(tmp_path):
+    from anonimizador.core.correspondencias import correspondencias, exportar_csv
+    a = analizar(_hoja_cotejo(tmp_path / "hoja.pdf"))
+    a.entidades[0].activa = False  # lo desmarcado no aparece: no se ha anonimizado
+    filas = {c.etiqueta: c for c in correspondencias(a)}
+    assert a.entidades[0].etiqueta not in filas
+    persona = next(c for c in filas.values() if c.original == "LUCIA FALSA MODELO")
+    assert persona.etiqueta.startswith("[PERSONA") and persona.veces == 2 and persona.paginas == "1"
+    contenido = exportar_csv(a, tmp_path / "c.csv").read_bytes()
+    assert contenido.startswith(b"\xef\xbb\xbf")  # BOM: Excel respeta las tildes
+    texto = contenido.decode("utf-8-sig")
+    assert "CONFIDENCIAL" in texto and f"{persona.etiqueta};Personas;LUCIA FALSA MODELO;2;1" in texto

@@ -118,7 +118,7 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
         clave = (h.categoria, h.clave or plegar(" ".join(texto.texto[h.ini:h.fin].split())))
         ent = grupos.get(clave)
         if ent is None:
-            valor = " ".join(texto.texto[h.ini:h.fin].split())
+            valor = h.valor or " ".join(texto.texto[h.ini:h.fin].split())
             ent = grupos[clave] = Entidad(h.categoria, valor, h.etiqueta, variantes=list(h.variantes))
         elif "{n}" in ent.etiqueta and "{n}" not in h.etiqueta:
             ent.etiqueta = h.etiqueta
