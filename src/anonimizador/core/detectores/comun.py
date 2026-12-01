@@ -8,11 +8,11 @@ from ..documento import TextoDocumento
 MAY = "A-ZÁÉÍÓÚÑÜÇÀÈÒÏ"
 MIN = "a-záéíóúñüçàèòïl·"
 _PALABRA = (rf"(?!(?:Don|DON|Doña|DOÑA|Dña|DÑA|Sr|Sra|Señor|Señora|SEÑOR|SEÑORA)\b)"
-            rf"(?:[{MAY}][{MIN}'’\-]+|[{MAY}][{MAY}'’\-]+)")
+            rf"(?:[{MAY}][{MIN}'’]+(?:-[{MAY}]?[{MIN}'’]+)*-?|[{MAY}][{MAY}'’\-]+)")
 _CONECTOR = r"(?:de\s+la|de\s+las|de\s+los|del|de|y|i|DE\s+LA|DE\s+LOS|DE\s+LAS|DEL|DE|Y|I)"
 NOMBRE = rf"{_PALABRA}(?:\s+(?:{_CONECTOR}\s+)?{_PALABRA}){{0,7}}"
 
-TRATAMIENTO = (r"(?<![\w.])(?:Don|DON|Doña|DOÑA|Dña\.?|DÑA\.?|D\.ª|Dª|D\.(?!\s*N)|Sr\.|Sra\.|"
+TRATAMIENTO = (r"(?<![\w.])(?:Don|DON|don|Doña|DOÑA|doña|Dña\.?|DÑA\.?|dña\.?|D\.ª|Dª|D\.(?!\s*N)|Sr\.|Sra\.|"
                r"[Ss]eñor|[Ss]eñora|SEÑOR|SEÑORA)")
 
 # Palabras con mayúscula que nunca forman parte de un nombre propio en una escritura.

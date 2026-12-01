@@ -5,12 +5,13 @@ from dataclasses import dataclass, field
 
 # clave -> (nombre visible, descripción)
 CATEGORIAS: dict[str, tuple[str, str]] = {
-    "personas": ("Personas", "Comparecientes (PARTE A, B…) y otras personas citadas"),
+    "personas": ("Personas", "Comparecientes (PARTE A, B…), administradores, representantes y otras personas"),
     "notario": ("Notario", "Nombre del notario autorizante o sustituto"),
-    "fechas": ("Fechas", "Fechas en número o en letra (no las de leyes citadas)"),
+    "fechas": ("Fechas", "Fechas en número o en letra (no las de leyes citadas ni las de nacimiento)"),
     "documentos": ("DNI / NIE / NIF", "Documentos de identidad y fiscales"),
     "bancarios": ("IBAN / Cuentas", "IBAN y códigos cuenta cliente"),
     "catastro": ("Ref. catastral", "Referencias catastrales"),
+    "matriculas": ("Matrículas", "Matrículas de vehículos"),
     "registro": ("Datos registrales", "Registro, tomo, libro, folio, finca, IDUFIR, CSV, protocolo"),
     "domicilios": ("Domicilios", "Domicilios, vecindad y situación de la finca"),
     "sociedades": ("Sociedades", "Denominación de sociedades intervinientes"),
@@ -19,7 +20,7 @@ CATEGORIAS: dict[str, tuple[str, str]] = {
 }
 
 # Si dos hallazgos se solapan con la misma longitud, gana el de menor índice.
-PRIORIDAD = ["manual", "notario", "personas", "documentos", "bancarios", "catastro",
+PRIORIDAD = ["manual", "notario", "personas", "documentos", "bancarios", "catastro", "matriculas",
              "registro", "sociedades", "fechas", "contacto", "domicilios"]
 
 

@@ -72,7 +72,7 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
 
     otros = {
         "documentos": det.detectar_documentos, "bancarios": det.detectar_bancarios,
-        "catastro": det.detectar_catastro, "registro": det.detectar_registro,
+        "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas, "registro": det.detectar_registro,
         "domicilios": det.detectar_domicilios, "sociedades": det.detectar_sociedades,
         "contacto": det.detectar_contacto, "fechas": det.detectar_fechas,
     }

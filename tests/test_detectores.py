@@ -92,3 +92,60 @@ def test_plantilla_sin_falsos_positivos():
     a = analizar(PLANTILLA)
     assert a.entidades == []
     assert a.num_paginas == 13
+
+
+def _por_categoria(a, categoria):
+    return {e.valor: e.etiqueta for e in a.entidades if e.categoria == categoria}
+
+
+def test_nie_se_etiqueta_como_nie(tmp_path):
+    a = analizar_texto(tmp_path, "COMPARECEN:\nDon JUAN PÉREZ LÓPEZ, con N.I.E. X1234567L.\n"
+                                 "INTERVIENEN: en su nombre. Testigo con NIE Y1234567X.")
+    docs = _por_categoria(a, "documentos")
+    assert docs["X1234567L"] == "[NIE PARTE A]"
+    assert docs["Y1234567X"].startswith("[NIE")
+
+
+def test_fechas_de_nacimiento_se_conservan(tmp_path):
+    a = analizar_texto(tmp_path, "Nacido el 3 de mayo de 1970. Fecha de nacimiento: 01/02/1980. "
+                                 "Nacida en Lugo el día 5 de enero de 1975. Otorgada el 4 de junio de 2010.")
+    assert list(_por_categoria(a, "fechas")) == ["4 de junio de 2010"]
+
+
+def test_cuentas_agrupadas_sin_digito_de_control(tmp_path):
+    a = analizar_texto(tmp_path, "Se cargará en la 0049 2919 55 4637651211 o en la 0049 2919 5620 1463 7600. "
+                                 "Precio: 12345678901234567890 unidades.")
+    assert set(_por_categoria(a, "bancarios")) == {"0049 2919 55 4637651211", "0049 2919 5620 1463 7600"}
+
+
+def test_sociedades_por_forma_juridica_y_bancos(tmp_path):
+    a = analizar_texto(tmp_path,
+                       "PRÉSTAMO A FAVOR DE BANCO SANTANDER, S.A., con CIF A39000013. Vende PROMOCIONES "
+                       "LEVANTE, S. L. U. y compra Construcciones García Hermanos, Sociedad Limitada. "
+                       "Paga Unicaja Banco. Según la Circular del Banco de España. El Banco Santander podrá ceder.")
+    soc = _por_categoria(a, "sociedades")
+    assert {"BANCO SANTANDER, S.A.", "PROMOCIONES LEVANTE, S. L. U.",
+            "Construcciones García Hermanos, Sociedad Limitada", "Unicaja Banco"} <= set(soc)
+    assert not any("España" in v for v in soc)
+    santander = next(e for e in a.entidades if e.valor == "BANCO SANTANDER, S.A.")
+    assert len(santander.ocurrencias) == 2  # también "Banco Santander" sin forma jurídica
+
+
+def test_varios_nombres_con_y_y_compuestos(tmp_path):
+    a = analizar_texto(tmp_path, "Le pertenece por compra a don Antonio Rodríguez Palomo y Ana-María Juárez "
+                                 "Gualda. Calle de Don Santiago Ramón y Cajal.")
+    pers = _por_categoria(a, "personas")
+    assert {"Antonio Rodríguez Palomo", "Ana-María Juárez Gualda", "Santiago Ramón y Cajal"} <= set(pers)
+
+
+def test_administradores_y_representantes(tmp_path):
+    a = analizar_texto(tmp_path, "Representada por su apoderado, Luis Martín Gómez. Administrador único: Pedro "
+                                 "Sanz Ruiz. Apoderado de BANCO SABADELL, S.A.")
+    pers = _por_categoria(a, "personas")
+    assert {"Luis Martín Gómez", "Pedro Sanz Ruiz"} <= set(pers)
+    assert not any("SABADELL" in v for v in pers)
+
+
+def test_matriculas(tmp_path):
+    a = analizar_texto(tmp_path, "Vehículo con matrícula 1234 BCD y otro con matrícula M-1234-AB. Año 2020.")
+    assert set(_por_categoria(a, "matriculas")) == {"1234 BCD", "M-1234-AB"}

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from ..documento import TextoDocumento
+from ..documento import TextoDocumento, plegar
 from ..entidades import Hallazgo
 from .comun import recortar
 
@@ -37,11 +37,83 @@ _RE_REG_UNICO = re.compile(
 _RE_PROTOCOLO = re.compile(
     rf"\b(?:{_NUM}\s+de\s+protocolo|protocolo\s*(?:{_NUM})?)\s*:?\s*(?P<v>\d[\d.]*)", re.I)
 
-_FORMA = (r"(?:S\.?\s?L\.?\s?U\.?|S\.?\s?L\.?|S\.?\s?A\.?\s?U\.?|S\.?\s?A\.?|S\.?\s?C\.?\s?P\.?|"
-          r"S\.?\s?COOP\.?|SOCIEDAD\s+LIMITADA(?:\s+UNIPERSONAL)?|SOCIEDAD\s+AN[OÓ]NIMA)")
-_RE_SOCIEDAD = re.compile(
-    r"\b(?i:mercantil|sociedad|entidad|compañ[íi]a|empresa)\s+(?i:denominada\s+)?[\"«“']?"
-    rf"(?P<v>[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9&.,'’\- ]{{1,70}}?,?\s*{_FORMA})(?![\w])")
+# Formas jurídicas: "S.A.", "S. L.", "SLU", "S.A.U.", "Sociedad Limitada", "E.F.C."…
+_FORMA = re.compile(
+    r"(?<![\w.])(?:"
+    r"S\.\s?(?:L|A|C|R\.\s?L)\.?(?:\s?[UPL]\.?)?(?!\w)|"           # S.L. S.A. S.L.U. S.A.U. S.C.P. S.L.L. S.R.L.
+    r"S\s?\.?\s?(?:L|A)\s?\.\s?(?:U\s?\.?)?(?!\w)|"                 # S L. / SL. / S A. U.
+    r"(?:SLU|SAU|SLL|SL|SA|SCP|SRL)(?![\w.])|"                      # sin puntos (solo en mayúsculas)
+    r"S\.?\s?COOP\.?(?:\s?(?:AND|V|R|L)\.?)?(?!\w)|"
+    r"E\.\s?F\.\s?C\.?(?!\w)|"
+    r"(?i:sociedad\s+(?:de\s+responsabilidad\s+limitada|limitada|an[óo]nima|cooperativa(?:\s+de\s+cr[ée]dito)?)"
+    r"(?:\s+(?:unipersonal|laboral|profesional))?|"
+    r"establecimiento\s+financiero\s+de\s+cr[ée]dito)(?!\w))")
+
+# Bancos y cajas que suelen citarse sin forma jurídica.
+_RE_BANCO = re.compile(
+    r"(?<![\w])(?P<v>(?:(?:BANCO|Banco|CAJA|Caja|CAIXA|Caixa|KUTXA|Kutxa)(?:\s+(?:DE|de|DEL|del|DE\s+LA|de\s+la|"
+    r"RURAL|Rural|Y|y|E|e))*(?:\s+[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ'’\-]*){1,5}|"
+    r"CAIXABANK|CaixaBank|Caixabank|BANKINTER|Bankinter|KUTXABANK|Kutxabank|ABANCA|Abanca|UNICAJA|Unicaja|"
+    r"IBERCAJA|Ibercaja|CAJAMAR|Cajamar|BANKIA|Bankia|OPENBANK|Openbank|CAJASUR|Cajasur|LIBERBANK|Liberbank|"
+    r"B\.?B\.?V\.?A\.?|BBVA|ING\s+BANK|ING\s+Bank|DEUTSCHE\s+BANK|Deutsche\s+Bank|EVO)"
+    r"(?:\s+(?:BANCO|Banco|BANK|Bank))?)(?![\w])")
+# Instituciones citadas en el texto legal, no partes del negocio.
+_BANCOS_PUBLICOS = re.compile(r"^(?:banco\s+de\s+espana|banco\s+central|banco\s+europeo|banco\s+mundial|"
+                              r"caja\s+general\s+de\s+depositos|caja\s+de\s+depositos)", re.I)
+
+# Palabras con mayúscula que preceden a la denominación pero no forman parte de ella.
+_NO_DENOMINACION = {
+    "mercantil", "sociedad", "entidad", "compania", "empresa", "denominada", "la", "el", "los", "las",
+    "a", "al", "en", "con", "por", "para", "entre", "favor", "que", "otorga", "otorgada", "otorgado",
+    "representacion", "nombre", "compareciente", "parte", "acreedora", "deudora", "prestamista",
+    "prestataria", "vendedora", "compradora", "hipotecante", "fiadora", "avalista", "arrendadora",
+    "arrendataria", "don", "dona", "d", "dª", "sr", "sra", "notario", "intervienen", "interviene",
+    "comparecen", "comparece", "exponen", "expone", "otorgan", "estipulaciones", "titulo", "escritura",
+    "prestamo", "credito", "hipoteca", "hipotecario", "compraventa", "poder", "poderes", "garantia",
+    "y", "e", "o", "u", "de", "del", "su", "sus", "dicha", "dicho", "citada", "citado", "referida",
+    "domicilio", "cif", "nif", "inscrita", "constituida", "administrador", "apoderado", "esta", "este",
+    "acreedor", "deudor", "vendedor", "comprador", "poderdante", "sujetos", "sujeto",
+}
+_CONECTORES_SOC = {"de", "del", "la", "las", "los", "y", "e", "&", "i", "d'", "l'"}
+_TOKEN_SOC = re.compile(r"[A-ZÁÉÍÓÚÑÜÇ0-9&][\wÁÉÍÓÚÑÜÇáéíóúñüç&'’.\-]*$|&$")
+
+
+def _denominacion_antes(t: str, fin: int) -> int:
+    """Inicio de la denominación que acaba en `fin` (justo antes de la forma jurídica)."""
+    tokens = list(re.finditer(r"[^\s,;:()\"«»“”]+", t[max(0, fin - 120):fin]))
+    base = max(0, fin - 120)
+    ini = fin
+    pendientes: list[re.Match] = []  # conectores aún sin palabra significativa delante
+    for tok in reversed(tokens):
+        a, b = base + tok.start(), base + tok.end()
+        hueco = t[b:ini if not pendientes else base + pendientes[-1].start()]
+        if re.search(r"[;:()\"«»“”]|\n\s*\n|,", hueco):
+            break
+        palabra = tok.group()
+        pl = plegar(palabra.strip(".")).lower()
+        if pl in _CONECTORES_SOC:
+            pendientes.append(tok)
+            continue
+        if pl in _NO_DENOMINACION or not _TOKEN_SOC.match(palabra) or _FORMA.fullmatch(palabra):
+            break
+        # Fin de la frase anterior ("…A39000013. Vende PROMOCIONES…"), salvo iniciales ("J.P.").
+        if palabra.endswith(".") and ini < fin and not re.fullmatch(r"(?:\w\.)+|\w{1,4}\.", palabra):
+            break
+        # Denominación en mayúsculas: una palabra en minúsculas/capitalizada no es parte de ella.
+        if ini < fin and t[ini:fin].isupper() and not palabra.isupper():
+            break
+        ini = a
+        pendientes = []
+    return ini
+
+
+def _forma_valida(t: str, m: re.Match) -> bool:
+    """Las formas sin puntos ("SL", "SA") solo cuentan tras una denominación en mayúsculas."""
+    f = m.group()
+    if re.fullmatch(r"[A-Z]{2,3}", f):
+        previo = t[max(0, m.start() - 40):m.start()]
+        return bool(re.search(r"[A-ZÁÉÍÓÚÑ0-9]{2,}\s*,?\s*$", previo))
+    return True
 
 
 def detectar_registro(doc: TextoDocumento) -> list[Hallazgo]:
@@ -80,9 +152,43 @@ def detectar_registro(doc: TextoDocumento) -> list[Hallazgo]:
 
 
 def detectar_sociedades(doc: TextoDocumento) -> list[Hallazgo]:
+    t = doc.texto
     res: list[Hallazgo] = []
-    for m in _RE_SOCIEDAD.finditer(doc.texto):
-        a, b = recortar(doc.texto, m.start("v"), m.end("v"), " \n,;:")
-        if b > a:
-            res.append(Hallazgo("sociedades", a, b, "[SOCIEDAD {n}]", " ".join(doc.texto[a:b].lower().split())))
+    for m in _FORMA.finditer(t):
+        if not _forma_valida(t, m):
+            continue
+        # Retroceder sobre la coma y espacios que separan nombre y forma.
+        fin_nombre = m.start()
+        while fin_nombre > 0 and t[fin_nombre - 1] in " ,\t\n":
+            fin_nombre -= 1
+        ini = _denominacion_antes(t, fin_nombre)
+        nombre = t[ini:fin_nombre]
+        if ini >= fin_nombre or sum(c.isalpha() for c in nombre) < 2:
+            continue
+        a, b = recortar(t, ini, m.end(), " \n,;:")
+        res.append(_hallazgo_sociedad(t, a, b, nombre))
+    for m in _RE_BANCO.finditer(t):
+        a, b = recortar(t, m.start("v"), m.end("v"), " \n,;:.")
+        # Recortar palabras finales que no son del nombre ("el Banco Acreedor", "Banco X Que…").
+        tokens = list(re.finditer(r"\S+", t[a:b]))
+        while tokens and plegar(tokens[-1].group().strip(".,")).lower() in _NO_DENOMINACION:
+            tokens.pop()
+        if not tokens:
+            continue
+        b = a + tokens[-1].end()
+        nombre = " ".join(t[a:b].split())
+        if re.fullmatch(r"banco|caja|caixa|kutxa", plegar(nombre).lower()):
+            continue  # "el Banco", sin denominación
+        if _BANCOS_PUBLICOS.match(plegar(nombre)) or b <= a:
+            continue
+        res.append(_hallazgo_sociedad(t, a, b, t[a:b]))
     return res
+
+
+def _hallazgo_sociedad(t: str, a: int, b: int, nombre: str) -> Hallazgo:
+    """La clave es el nombre sin forma jurídica: "Banco Santander, S.A." y "BANCO SANTANDER" se agrupan."""
+    nucleo = " ".join(nombre.split())
+    nucleo = _FORMA.sub("", nucleo).strip(" ,")
+    clave = plegar(nucleo).lower()
+    variantes = [nucleo] if len(nucleo.split()) >= 2 and nucleo != " ".join(t[a:b].split()) else []
+    return Hallazgo("sociedades", a, b, "[SOCIEDAD {n}]", clave, variantes)

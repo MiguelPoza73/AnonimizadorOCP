@@ -39,6 +39,17 @@ def _es_norma(doc: TextoDocumento, pos: int) -> bool:
     return bool(_NORMAS.search(doc.plegado[ini:pos]))
 
 
+# "nacido el 3 de mayo de 1970", "nacida en Lugo el…", "fecha de nacimiento: 03/05/1970".
+_NACIMIENTO = re.compile(r"(?:\bnacid[oa]s?\b[^.;\n]{0,40}?\b(?:el|en|a)(?:\s+dia)?|"
+                         r"\bnacimiento\b(?:\s+(?:el|en|a)(?:\s+dia)?)?|\bf\.?\s?nac\.?)"
+                         r"[\s:,.\-]*$")
+
+
+def _es_nacimiento(doc: TextoDocumento, pos: int) -> bool:
+    """Las fechas de nacimiento no se anonimizan (no identifican por sí solas)."""
+    return bool(_NACIMIENTO.search(doc.plegado[max(0, pos - 70):pos]))
+
+
 def detectar_fechas(doc: TextoDocumento) -> list[Hallazgo]:
     res: list[Hallazgo] = []
     t = doc.plegado
@@ -48,13 +59,14 @@ def detectar_fechas(doc: TextoDocumento) -> list[Hallazgo]:
             a, b = m.start("v"), m.end("v")
             if any(a < y and x < b for x, y in ocupado):
                 continue
-            if _es_norma(doc, a):
+            ocupado.append((a, b))  # también si se descarta: que no la recoja otro patrón
+            if _es_norma(doc, a) or _es_nacimiento(doc, a):
                 continue
-            ocupado.append((a, b))
             res.append(Hallazgo("fechas", a, b, "[FECHA]", " ".join(m.group("v").split())))
     for m in _RE_FECHA_NUM.finditer(t):
         d, mes = int(m.group("d")), int(m.group("m"))
-        if not (1 <= d <= 31 and 1 <= mes <= 12) or _es_norma(doc, m.start()):
+        if not (1 <= d <= 31 and 1 <= mes <= 12) or _es_norma(doc, m.start()) \
+                or _es_nacimiento(doc, m.start()):
             continue
         res.append(Hallazgo("fechas", m.start("v"), m.end("v"), "[FECHA]", m.group("v")))
     return res

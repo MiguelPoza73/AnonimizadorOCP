@@ -6,6 +6,7 @@ import string
 
 from ..documento import TextoDocumento, plegar
 from ..entidades import Hallazgo
+from .identificadores import compactar, tipo_documento
 from .comun import NOMBRE, TRATAMIENTO, fin_de_frase, limpiar_nombre, recortar, tiene_contenido
 
 _RE_PERSONA = re.compile(rf"\b{TRATAMIENTO}\s+(?P<n>{NOMBRE})")
@@ -38,6 +39,39 @@ _RE_VECINO = re.compile(rf"\bvecin[oa]s?\s+de\s+(?P<v>[{string.ascii_uppercase}�
 
 _CORTES_DOMICILIO = (r";|\n\n|,\s*(?:y\s+)?(?:provist|con\s+D\.?\s?N|con\s+N\.?\s?I|titular|"
                      r"de\s+nacionalidad|nacid|con\s+documento)")
+
+
+# Cargos que preceden al nombre de administradores y representantes, a menudo sin "Don".
+_RE_CARGO = re.compile(
+    r"\b(?i:administrador(?:a|es)?|consejer[oa]s?|apoderad[oa]s?|representantes?|poderdantes?|"
+    r"presidente|presidenta|secretari[oa]|liquidador(?:a|es)?|gerente|representad[oa]s?\s+por)"
+    r"(?:\s+(?i:[úu]nic[oa]|solidari[oa]s?|mancomunad[oa]s?|delegad[oa]s?|legal(?:es)?|general(?:es)?|"
+    r"voluntari[oa]s?))?"
+    r"(?:\s+(?i:de\s+la\s+(?:misma|sociedad|entidad|compañ[íi]a|mercantil)|del\s+consejo\s+de\s+administraci[óo]n))?"
+    r"(?:\s*[,:]\s*|\s+)(?:(?i:por)\s+)?(?:(?i:su\s+|el\s+|la\s+))?"
+    rf"(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})")
+# Palabras que delatan que lo capturado tras un cargo es una entidad y no una persona.
+_NO_PERSONA = {"banco", "caja", "caixa", "sociedad", "mercantil", "entidad", "compania", "consejo",
+               "administracion", "junta", "registro", "notario", "notaria", "ayuntamiento", "estado",
+               "comunidad", "fundacion", "asociacion", "grupo", "credito", "financiera", "seguros",
+               "unico", "unica", "solidario", "solidaria", "mancomunado", "mancomunada", "delegado",
+               "delegada", "legal", "general", "administrador", "administradora", "apoderado", "apoderada"}
+_RE_FORMA_DETRAS = re.compile(r"\s*,?\s*(?:S\.?\s?[LA]\b|S\.\s?[LA]\.|SOCIEDAD|Sociedad)")
+_RE_Y = re.compile(r"\s+(?:y|e|i|Y|E|I)\s+")
+_CONECTORES = {"de", "del", "la", "las", "los", "y", "i", "e"}
+
+
+def _principales(fragmento: str) -> int:
+    return sum(1 for t in fragmento.split() if t.lower() not in _CONECTORES)
+
+
+def partir_nombres(texto: str, ini: int, fin: int) -> list[tuple[int, int]]:
+    """'Antonio Rodríguez Palomo y Ana-María Juárez Gualda' son dos personas; 'Ramón y Cajal', una."""
+    for m in _RE_Y.finditer(texto, ini, fin):
+        izq, der = texto[ini:m.start()], texto[m.end():fin]
+        if _principales(izq) >= 2 and _principales(der) >= 2:
+            return [(ini, m.start())] + partir_nombres(texto, m.end(), fin)
+    return [(ini, fin)]
 
 
 def _nombre_valido(texto: str) -> bool:
@@ -85,19 +119,33 @@ def detectar_personas(doc: TextoDocumento, excluir: set[str]) -> list[Hallazgo]:
         seg_ini, seg_fin = m_ini.end(), (m_fin.start() if m_fin else min(len(texto), m_ini.end() + 4000))
         res.extend(_comparecientes(doc, seg_ini, seg_fin, vistos))
 
-    # Resto de personas con tratamiento (Don/Doña…) en todo el documento.
-    for m in _RE_PERSONA.finditer(texto):
+    # Resto de personas con tratamiento (Don/Doña…) en todo el documento, y
+    # administradores y representantes, que a menudo se citan sin tratamiento.
+    candidatos = [(m, False) for m in _RE_PERSONA.finditer(texto)]
+    candidatos += [(m, True) for m in _RE_CARGO.finditer(texto)]
+    for m, por_cargo in sorted(candidatos, key=lambda c: c[0].start("n")):
         ini, fin = limpiar_nombre(texto, m.start("n"), m.end("n"))
         if fin <= ini or not _nombre_valido(texto[ini:fin]):
             continue
-        valor = " ".join(texto[ini:fin].split())
-        clave = plegar(valor)
-        if clave in vistos:
+        if por_cargo and not _parece_persona(texto, ini, fin):
             continue
-        vistos.add(clave)
-        vistos.update(plegar(v) for v in _variantes(valor))
-        res.append(Hallazgo("personas", ini, fin, "[PERSONA {n}]", clave, _variantes(valor)))
+        for a, b in partir_nombres(texto, ini, fin):
+            valor = " ".join(texto[a:b].split())
+            clave = plegar(valor)
+            if clave in vistos or not _nombre_valido(valor):
+                continue
+            vistos.add(clave)
+            vistos.update(plegar(v) for v in _variantes(valor))
+            res.append(Hallazgo("personas", a, b, "[PERSONA {n}]", clave, _variantes(valor)))
     return res
+
+
+def _parece_persona(texto: str, ini: int, fin: int) -> bool:
+    """Tras un cargo sin "Don" exigimos nombre y apellido y que no sea una entidad."""
+    tokens = [plegar(t.strip(".,")) for t in texto[ini:fin].split()]
+    if _principales(texto[ini:fin]) < 2 or any(t in _NO_PERSONA for t in tokens):
+        return False
+    return not _RE_FORMA_DETRAS.match(texto, fin)
 
 
 def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set[str]) -> list[Hallazgo]:
@@ -116,7 +164,8 @@ def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set
             if fin <= ini or not _nombre_valido(texto[ini:fin]):
                 continue
             conyuge = bool(_RE_CONYUGE.search(texto[max(lado_ini, m.start() - 120):m.start()]))
-            personas.append((ini, fin, conyuge, m.start()))
+            for a, b in partir_nombres(texto, ini, fin):
+                personas.append((a, b, conyuge, m.start() if a == ini else a))
         partes = [p for p in personas if not p[2]]
         if not partes:
             continue
@@ -147,8 +196,9 @@ def _datos_de_persona(doc: TextoDocumento, ini: int, fin: int, etiqueta: str) ->
     res: list[Hallazgo] = []
     for m in _RE_DNI_EN_PERSONA.finditer(texto, ini, fin):
         v = m.group("v")
-        clave = re.sub(r"[\s.\-]", "", v).upper()
-        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[DNI {etiqueta}]", clave))
+        clave = compactar(v)
+        tipo = "PASAPORTE" if re.match(r"[A-Z]{2}", clave) else tipo_documento(clave)
+        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[{tipo} {etiqueta}]", clave))
     for m in _RE_DOMICILIO.finditer(texto, ini, fin):
         f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
         a, b = recortar(texto, m.end(), min(f, fin))

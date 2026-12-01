@@ -24,7 +24,7 @@ from .widgets import Pasos, Tarjeta, ZonaSoltar, en_segundo_plano
 COLORES = {
     "personas": "#1F4F86", "notario": "#6A3D9A", "fechas": "#8A5A00", "documentos": "#A23B3B",
     "bancarios": "#1F6B3A", "catastro": "#0F6E74", "registro": "#4B5D73", "domicilios": "#9C4A1A",
-    "sociedades": "#5A4A8A", "contacto": "#2F6DB5", "manual": "#1E2B3A",
+    "sociedades": "#5A4A8A", "contacto": "#2F6DB5", "matriculas": "#6B5B2E", "manual": "#1E2B3A",
 }
 
 
@@ -116,13 +116,17 @@ class VentanaPrincipal(QMainWindow):
         rejilla.setVerticalSpacing(7)
         guardadas = self.ajustes.value("categorias", TODAS)
         guardadas = set(guardadas if isinstance(guardadas, list) else [guardadas])
+        # Las categorías que no existían al guardar los ajustes salen marcadas.
+        # (la v0.1 no guardaba esta lista: entonces solo "matriculas" es nueva).
+        vistas = self.ajustes.value("categorias_vistas", [c for c in TODAS if c != "matriculas"])
+        vistas = set(vistas if isinstance(vistas, list) else [vistas])
         self.chips: dict[str, QPushButton] = {}
         for i, clave in enumerate(TODAS):
             nombre, desc = CATEGORIAS[clave]
             b = QPushButton(f"✓  {nombre}")
             b.setObjectName("chip")
             b.setCheckable(True)
-            b.setChecked(clave in guardadas)
+            b.setChecked(clave in guardadas or clave not in vistas)
             b.setToolTip(desc)
             b.setCursor(Qt.PointingHandCursor)
             b.toggled.connect(lambda on, b=b, n=nombre: b.setText(f"✓  {n}" if on else n))
@@ -298,6 +302,7 @@ class VentanaPrincipal(QMainWindow):
             return
         self.ajustes.setValue("ultima_carpeta", str(ruta.parent))
         self.ajustes.setValue("categorias", sorted(categorias))
+        self.ajustes.setValue("categorias_vistas", list(TODAS))
         self.zona.ocupado(True, f"Analizando «{ruta.name}»…")
         self._hilo = en_segundo_plano(
             self, lambda prog: analizar(ruta, categorias, prog),

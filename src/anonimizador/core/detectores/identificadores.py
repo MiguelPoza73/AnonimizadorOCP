@@ -1,4 +1,4 @@
-"""DNI/NIE/NIF/CIF, IBAN y CCC, referencias catastrales, teléfonos y emails."""
+"""DNI/NIE/NIF/CIF, IBAN y CCC, referencias catastrales, matrículas, teléfonos y emails."""
 from __future__ import annotations
 
 import re
@@ -22,6 +22,11 @@ def dni_valido(v: str) -> bool:
         num = "XYZ".index(v[0]) * 10_000_000 + int(v[1:8])
         return _LETRAS_DNI[num % 23] == v[8]
     return False
+
+
+def tipo_documento(v: str) -> str:
+    """"NIE" si empieza por X/Y/Z; si no, "DNI"."""
+    return "NIE" if compactar(v)[:1] in ("X", "Y", "Z") else "DNI"
 
 
 def cif_valido(v: str) -> bool:
@@ -72,7 +77,8 @@ def detectar_documentos(doc: TextoDocumento) -> list[Hallazgo]:
     for m in _RE_DNI.finditer(doc.texto):
         v = m.group("v")
         if dni_valido(v) or _CTX_DOC.search(contexto_previo(doc, m.start(), 50)):
-            res.append(Hallazgo("documentos", m.start("v"), m.end("v"), "[DNI {n}]", compactar(v)))
+            res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[{tipo_documento(v)} {{n}}]",
+                                compactar(v)))
     for m in _RE_CIF.finditer(doc.texto):
         v = m.group("v")
         if cif_valido(v) or _CTX_DOC.search(contexto_previo(doc, m.start(), 50)):
@@ -84,7 +90,11 @@ def detectar_documentos(doc: TextoDocumento) -> list[Hallazgo]:
 
 
 _RE_IBAN = re.compile(r"(?<![\w])(?P<v>[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){3,7}(?:[\s\-]?[A-Z0-9]{1,3})?)(?![\w])")
-_RE_CCC = re.compile(r"(?<![\w])(?P<v>\d{4}[\s\-]?\d{4}[\s\-]?\d{2}[\s\-]?\d{10})(?![\w])")
+# 20 dígitos agrupados como cuenta: 4-4-2-10, de 4 en 4, o seguidos.
+_RE_CCC = re.compile(
+    r"(?<![\w])(?P<v>\d{4}(?P<s>[ \t\-]?)\d{4}(?P=s)(?:\d{2}(?P=s)\d{10}|\d{4}(?P=s)\d{4}(?P=s)\d{4}))(?![\w])")
+_CTX_CUENTA = re.compile(r"(cuenta|iban|c\.?\s?c\.?\s?c|c/c|banc|caja|entidad|domicilia|transferencia|ingres)"
+                         r"[^\n]{0,60}$")
 
 
 def detectar_bancarios(doc: TextoDocumento) -> list[Hallazgo]:
@@ -100,7 +110,10 @@ def detectar_bancarios(doc: TextoDocumento) -> list[Hallazgo]:
             res.append(Hallazgo("bancarios", m.start("v"), m.start("v") + len(v), "[IBAN {n}]", compactar(v)))
     for m in _RE_CCC.finditer(doc.texto):
         v = m.group("v")
-        if ccc_valido(v) or re.search(r"cuenta[^\n]{0,40}$", contexto_previo(doc, m.start(), 50)):
+        # Agrupados con separadores tienen forma inequívoca de cuenta aunque el
+        # dígito de control no cuadre (erratas, cuentas ficticias en borradores).
+        agrupado = bool(m.group("s"))
+        if agrupado or ccc_valido(v) or _CTX_CUENTA.search(contexto_previo(doc, m.start(), 80)):
             res.append(Hallazgo("bancarios", m.start("v"), m.end("v"), "[CUENTA {n}]", compactar(v)))
     return res
 
@@ -136,4 +149,21 @@ def detectar_contacto(doc: TextoDocumento) -> list[Hallazgo]:
         if len(num) != 9 or re.match(r"\s*(?:,\d|€|eur|euros|ptas)", detras):
             continue
         res.append(Hallazgo("contacto", m.start(), m.end(), "[TELÉFONO {n}]", num))
+    return res
+
+
+# Matrícula actual (1234 BCD, sin vocales) y antigua provincial (M-1234-AB), esta solo con contexto.
+_RE_MATRICULA = re.compile(r"(?<![\w\-])(?P<v>\d{4}[\s\-]?[BCDFGHJKLMNPRSTVWXYZ]{3})(?![\w])")
+_RE_MATRICULA_ANT = re.compile(r"(?<![\w\-])(?P<v>[A-Z]{1,2}[\s\-]?\d{4}[\s\-]?[A-Z]{1,2})(?![\w])")
+_CTX_MATRICULA = re.compile(r"(matricul|vehiculo|automovil|turismo|motocicleta|placa)[^\n]{0,40}$")
+
+
+def detectar_matriculas(doc: TextoDocumento) -> list[Hallazgo]:
+    res: list[Hallazgo] = []
+    for patron, exige_ctx in ((_RE_MATRICULA, False), (_RE_MATRICULA_ANT, True)):
+        for m in patron.finditer(doc.texto):
+            if exige_ctx and not _CTX_MATRICULA.search(contexto_previo(doc, m.start(), 60)):
+                continue
+            res.append(Hallazgo("matriculas", m.start("v"), m.end("v"), "[MATRÍCULA {n}]",
+                                compactar(m.group("v"))))
     return res

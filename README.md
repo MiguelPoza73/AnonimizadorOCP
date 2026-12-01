@@ -7,15 +7,16 @@ su lugar aparece una etiqueta:
 | Dato | Se sustituye por |
 |---|---|
 | Comparecientes | `PARTE A`, `PARTE B` (o `PARTE B1`, `PARTE B2` si hay varios en un lado) |
-| Cónyuges, representados, anteriores titulares | `[PERSONA 1]`, `[PERSONA 2]`… |
+| Cónyuges, administradores, representantes, anteriores titulares | `[PERSONA 1]`, `[PERSONA 2]`… |
 | Notario | `[NOTARIO]` |
-| Fechas (en número o en letra) | `[FECHA]` — las fechas de leyes y sentencias citadas se conservan |
-| DNI / NIE / NIF / pasaporte | `[DNI PARTE A]`, `[NIF]`… |
+| Fechas (en número o en letra) | `[FECHA]` — se conservan las de leyes y sentencias citadas y las de nacimiento |
+| DNI / NIE / NIF / pasaporte | `[DNI PARTE A]`, `[NIE PARTE B]`, `[NIF]`… |
 | IBAN / cuenta | `[IBAN]`, `[CUENTA]` |
+| Matrículas de vehículos | `[MATRÍCULA]` |
 | Referencia catastral | `[REF. CATASTRAL]` |
 | Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO]`, `[TOMO]`, `[IDUFIR]`, `[CSV]`… |
 | Domicilios, vecindad, situación de la finca | `[DOMICILIO PARTE A]`, `[MUNICIPIO 1]`, `[DIRECCIÓN FINCA]` |
-| Sociedades, teléfonos, correos | `[SOCIEDAD 1]`, `[TELÉFONO]`, `[EMAIL]` |
+| Sociedades y entidades bancarias (por su forma jurídica: S.A., S.L., S.L.U., Sociedad Limitada…), teléfonos, correos | `[SOCIEDAD 1]`, `[TELÉFONO]`, `[EMAIL]` |
 
 El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
 menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE A`).
