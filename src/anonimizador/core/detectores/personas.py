@@ -37,7 +37,22 @@ _RE_DNI_EN_PERSONA = re.compile(
 _RE_DOMICILIO = re.compile(r"\bdomicilio(?!\s+habitual)(?:\s+(?:en|a\s+efectos\s+de\s+notificaciones\s+en))?\s+", re.I)
 _RE_VECINO = re.compile(rf"\bvecin[oa]s?\s+de\s+(?P<v>[{string.ascii_uppercase}ÁÉÍÓÚÑ][^,;\n]{{1,40}}?)(?=\s*[,;]|\s+y\s)")
 
-_CORTES_DOMICILIO = (r";|\n\n|,\s*(?:y\s+)?(?:provist|con\s+D\.?\s?N|con\s+N\.?\s?I|titular|"
+_TOKEN_VIA = r"[A-ZÁÉÍÓÚÑ][\\wÁÉÍÓÚÑáéíóúñ'’\\-]*(?:-\\s*\\n\\s*[\\wáéíóúñ]+)?"  # admite el corte "Garbe-\nrí"
+_RE_VIA = re.compile(
+    r"\b(?:[Cc]alle|CALLE|[Aa]venida|AVENIDA|[Aa]vda\.|AVDA\.|[Pp]laza|PLAZA|[Pp]aseo|PASEO|[Cc]amino|CAMINO|"
+    r"[Cc]arretera|CARRETERA|[Rr]onda|RONDA|[Rr]ambla|RAMBLA|[Tt]raves[íi]a|TRAVES[ÍI]A|[Cc]arrer|CARRER|"
+    r"[Pp]asseig|PASSEIG|[Uu]rbanizaci[óo]n|URBANIZACI[ÓO]N)\s+(?:(?:de|del|DE|DEL)(?:\s+(?:la|las|los|LA|LAS|LOS))?\s+)?"
+    rf"{_TOKEN_VIA}(?:\s+(?:de\s+|del\s+|la\s+|las\s+|los\s+|y\s+|DE\s+|DEL\s+|Y\s+)?{_TOKEN_VIA}){{0,4}}"
+    r"(?:\s*,?\s*(?:n[úu]mero|n\.?\s?º|n[úu]m\.|s/n)\s*\d*)?")
+# "vecino de 03540 Alicante, avenida…": la vecindad con código postal o calle es un domicilio.
+_RE_VECINO_DOMICILIO = re.compile(
+    r"\bvecin[oa]s?\s+de\s+(?=\d{5}|[^,;\n]{1,40},\s*(?i:calle|avenida|avda|plaza|paseo|camino|carrer|urbanizaci))")
+# Colindantes: "LINDA … con la de Bautista Penalva", "con finca de Tomás Bellón".
+_RE_COLINDANTE = re.compile(
+    r"\bcon\s+(?:la|el|las|los|finca|casa|propiedad|parcela|solar|vivienda)(?:\s+(?:finca|casa|propiedad))?\s+de\s+"
+    rf"(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})")
+
+_CORTES_DOMICILIO = (r";|\n\n|,\s*(?:y\s+)?(?:provist|con\s+D\.?\s?N|con\s+N\.?\s?I|titular|con\s+(?i:permiso|tarjeta|pasaporte)|"
                      r"de\s+nacionalidad|nacid|con\s+documento)")
 
 
@@ -123,6 +138,7 @@ def detectar_personas(doc: TextoDocumento, excluir: set[str]) -> list[Hallazgo]:
     # administradores y representantes, que a menudo se citan sin tratamiento.
     candidatos = [(m, False) for m in _RE_PERSONA.finditer(texto)]
     candidatos += [(m, True) for m in _RE_CARGO.finditer(texto)]
+    candidatos += [(m, True) for m in _RE_COLINDANTE.finditer(texto)]
     for m, por_cargo in sorted(candidatos, key=lambda c: c[0].start("n")):
         ini, fin = limpiar_nombre(texto, m.start("n"), m.end("n"))
         if fin <= ini or not _nombre_valido(texto[ini:fin]):
@@ -225,10 +241,22 @@ def detectar_domicilios(doc: TextoDocumento) -> list[Hallazgo]:
         if b > a:
             res.append(Hallazgo("domicilios", a, b, "[MUNICIPIO {n}]", plegar(texto[a:b])))
     # Situación de la finca.
-    for m in re.finditer(r"\b(?:sita|situada|radicada|ubicada|sito|situado)\s+en\s+(?:la\s+|el\s+)?", texto, re.I):
+    for m in re.finditer(r"\b(?:sita|situada|radicada|ubicada|sito|situado|ubicaci[óo]n\s+es)\s+en\s+(?:la\s+|el\s+)?|"
+                         r"\blocalizaci[óo]n\s*:[\s\-]*(?=\S*\s*[A-ZÁÉÍÓÚÑ])", texto, re.I):
         f = fin_de_frase(texto, m.end(), 200)
         a, b = recortar(texto, m.end(), f)
         if b - a >= 4 and tiene_contenido(texto[a:b]):
             res.append(Hallazgo("domicilios", a, b, "[DIRECCIÓN FINCA {n}]",
                                 plegar(" ".join(texto[a:b].split()))))
+    for m in _RE_VECINO_DOMICILIO.finditer(texto):
+        f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
+        a, b = recortar(texto, m.end(), f)
+        if b - a >= 4 and tiene_contenido(texto[a:b]):
+            res.append(Hallazgo("domicilios", a, b, "[DOMICILIO {n}]", plegar(" ".join(texto[a:b].split()))))
+    # Cualquier "Calle/Avenida/Plaza… Nombre, número N" aunque no lo anuncie ninguna fórmula.
+    for m in _RE_VIA.finditer(texto):
+        f = fin_de_frase(texto, m.end(), 120, _CORTES_DOMICILIO)
+        a, b = recortar(texto, m.start(), f)
+        if b > a and tiene_contenido(texto[a:b]):
+            res.append(Hallazgo("domicilios", a, b, "[DIRECCIÓN {n}]", plegar(" ".join(texto[a:b].split()))))
     return res

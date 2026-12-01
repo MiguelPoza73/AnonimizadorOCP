@@ -36,6 +36,12 @@ _RE_REG_UNICO = re.compile(
     r"\b(?:n[uú]mero\s+de\s+)?registro\s+[úu]nico[^:\n]{0,40}?:?\s*(?P<v>[A-Z]{2}[A-Z0-9/\-]{10,})", re.I)
 _RE_PROTOCOLO = re.compile(
     rf"\b(?:{_NUM}\s+de\s+protocolo|protocolo\s*(?:{_NUM})?)\s*:?\s*(?P<v>\d[\d.]*)", re.I)
+# "bajo el número 1.343 de protocolo"
+_RE_PROTOCOLO_DESPUES = re.compile(rf"\b{_NUM}\s+(?P<v>\d[\d.]*)\s+de\s+(?:su\s+)?protocolo", re.I)
+# Hoja del Registro Mercantil: "Hoja TF 67954", "hoja número M-123456"
+_RE_HOJA = re.compile(rf"\b[Hh]oja\s+(?:{_NUM}\s*)?(?P<v>[A-Z]{{1,3}}[\s\-]?\d{{3,}})")
+# "En Arona - Los Cristianos, mi residencia": plaza del notario.
+_RE_RESIDENCIA_NOTARIO = re.compile(r"\b[Ee][Nn]\s+(?P<v>[A-ZÁÉÍÓÚÑ][^,\n]{1,40}?)\s*,\s*(?i:mi|su)\s+(?i:residencia)")
 
 # Formas jurídicas: "S.A.", "S. L.", "SLU", "S.A.U.", "Sociedad Limitada", "E.F.C."…
 _FORMA = re.compile(
@@ -87,7 +93,11 @@ def _denominacion_antes(t: str, fin: int) -> int:
     for tok in reversed(tokens):
         a, b = base + tok.start(), base + tok.end()
         hueco = t[b:ini if not pendientes else base + pendientes[-1].start()]
-        if re.search(r"[;:()\"«»“”]|\n\s*\n|,", hueco):
+        if re.search(r"[;:()\"«»“”]|\n\s*\n", hueco):
+            break
+        # Una coma solo se cruza dentro de una denominación entrecomillada
+        # (“ABANCA, CORPORACIÓN BANCARIA, S.A.”).
+        if "," in hueco and not _entre_comillas(t, a):
             break
         palabra = tok.group()
         pl = plegar(palabra.strip(".")).lower()
@@ -105,6 +115,12 @@ def _denominacion_antes(t: str, fin: int) -> int:
         ini = a
         pendientes = []
     return ini
+
+
+def _entre_comillas(t: str, pos: int) -> bool:
+    previo = t[max(0, pos - 80):pos]
+    abre = max(previo.rfind(c) for c in "“«\"")
+    return abre >= 0 and not any(c in previo[abre + 1:] for c in "”»\"")
 
 
 def _forma_valida(t: str, m: re.Match) -> bool:
@@ -133,8 +149,17 @@ def detectar_registro(doc: TextoDocumento) -> list[Hallazgo]:
             # Mismo número en distinto contexto no es el mismo dato: clave con posición.
             res.append(Hallazgo("registro", a, b, etiqueta, f"{etiqueta}:{t[a:b]}"))
 
+    for m in _RE_RESIDENCIA_NOTARIO.finditer(t):
+        a, b = recortar(t, m.start("v"), m.end("v"))
+        res.append(Hallazgo("registro", a, b, "[RESIDENCIA NOTARIO]", " ".join(t[a:b].lower().split())))
+
+    # Número del papel timbrado notarial: identifica la escritura.
+    for m in re.finditer(r"\bserie\s+[A-Z]{1,3}\s*,?\s*(?:y\s+)?n[úu]meros?\s+(?P<v>\d{5,})", t, re.I):
+        res.append(Hallazgo("registro", m.start("v"), m.end("v"), "[Nº PAPEL]", f"papel:{m.group('v')}"))
+
     for patron, etiqueta in ((_RE_IDUFIR, "[IDUFIR]"), (_RE_CSV, "[CSV {n}]"),
-                             (_RE_REG_UNICO, "[Nº REGISTRO ÚNICO]"), (_RE_PROTOCOLO, "[Nº PROTOCOLO]")):
+                             (_RE_REG_UNICO, "[Nº REGISTRO ÚNICO]"), (_RE_PROTOCOLO, "[Nº PROTOCOLO]"),
+                             (_RE_PROTOCOLO_DESPUES, "[Nº PROTOCOLO]"), (_RE_HOJA, "[HOJA REGISTRAL]")):
         for m in patron.finditer(t):
             v = m.group("v")
             if patron is _RE_CSV and not re.search(r"\d", v):

@@ -88,12 +88,15 @@ class TextoDocumento:
             if sum(len(l) for l in lineas) < 20:
                 sin_texto.append(num + 1)
             alto = page.rect.height
-            for linea in lineas:
+            for n, linea in enumerate(lineas):
                 texto_linea = "".join(c for c, _ in linea)
                 # Números de página sueltos en cabecera/pie: no aportan nada y
-                # cortarían frases que continúan en la página siguiente.
+                # cortarían frases que continúan en la página siguiente. Solo la
+                # primera o la última línea: en un formulario puede haber un número
+                # (el de una calle) cerca del pie.
                 base = linea[0][1].base if linea[0][1] else 0
-                if _NUM_PAGINA.match(texto_linea) and (base > alto * 0.88 or base < alto * 0.1):
+                extrema = n == 0 or n == len(lineas) - 1
+                if extrema and _NUM_PAGINA.match(texto_linea) and (base > alto * 0.88 or base < alto * 0.1):
                     continue
                 for c, g in linea:
                     partes.append(c)
@@ -167,7 +170,8 @@ def lineas_de_pagina(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]
         for c, g in grupo:
             if prev is not None:
                 # Negrita simulada por sobreimpresión: mismo carácter casi en el mismo sitio.
-                if c == prev_c and abs(g.x0 - prev.x0) < 0.3 * g.tam:
+                # (con margen relativo al ancho del glifo: "ll" en letra pequeña no lo es).
+                if c == prev_c and abs(g.x0 - prev.x0) < min(0.3 * g.tam, 0.5 * (prev.x1 - prev.x0)):
                     prev.x1 = max(prev.x1, g.x1)
                     continue
                 if g.x0 - prev.x1 > 0.18 * g.tam:

@@ -1,7 +1,7 @@
 # Anonimizador de Escrituras
 
-Aplicación de escritorio para Windows que recibe una escritura notarial en PDF y devuelve **el mismo PDF
-anonimizado**: los datos sensibles se **eliminan realmente del archivo** (no se tapan con un recuadro) y en
+Aplicación de escritorio para Windows que recibe una escritura notarial o una **hoja de cotejo** en PDF y
+devuelve **el mismo PDF anonimizado**: los datos sensibles se **eliminan realmente del archivo** (no se tapan con un recuadro) y en
 su lugar aparece una etiqueta:
 
 | Dato | Se sustituye por |
@@ -105,17 +105,30 @@ formulario:
   por "De una parte" / "Y de otra". Cada lado es una letra (`PARTE A`, `PARTE B`…). Quien aparece tras
   "casado con" se trata como cónyuge (`[PERSONA n]`), no como parte. El DNI y el domicilio que siguen a cada
   compareciente se vinculan a él (`[DNI PARTE A]`).
-- **Otras personas**: cualquier nombre precedido de Don/Doña/D./Dª/Sr./Sra.
+- **Otras personas**: cualquier nombre precedido de Don/Doña/D./Dª/Sr./Sra., los administradores y
+  representantes ("su apoderado, *NOMBRE*", "Administrador único: *NOMBRE*") y los colindantes ("linda con la
+  de *NOMBRE*"). "*A* y *B*" se separa en dos personas si ambas tienen nombre y apellido.
 - **Identificadores** con **validación matemática** para evitar falsos positivos: letra de control del
   DNI/NIE, dígito de control del CIF, módulo 97 del IBAN, dígitos de control del CCC, estructura de 20
   caracteres de la referencia catastral.
 - **Fechas** en número y en letra ("veintiocho de noviembre de dos mil veintiséis"). Se ignoran las que
-  pertenecen a una norma o sentencia citada en la misma frase (Ley, Real Decreto, BOE, STS…).
+  pertenecen a una norma o sentencia citada en la misma frase (Ley, Real Decreto, BOE, STS…) y las de
+  nacimiento.
 - **Datos registrales**: Registro de la Propiedad, tomo, libro, folio, finca, inscripción, IDUFIR/CRU,
-  CSV/código de verificación, número de protocolo.
-- **Domicilios**: "con domicilio en…", "vecino de…", "finca sita en…", cortando en el punto final real
-  (sin confundirlo con abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas.
-- **Sociedades, teléfonos y correos.**
+  CSV/código de verificación, número de protocolo (también de escrituras citadas), hoja del Registro
+  Mercantil, número del papel notarial y plaza del notario ("En Alicante, mi residencia").
+- **Domicilios**: "con domicilio en…", "vecino de…", "finca sita en…", "ubicación es en…", y cualquier
+  "Calle/Avenida/Plaza… *Nombre*, número N", cortando en el punto final real (sin confundirlo con
+  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas.
+- **Sociedades**: por su forma jurídica (S.A., S. L., SLU, S.A.U., Sociedad Limitada, Cooperativa de
+  Crédito…) y bancos y cajas aunque se citen sin ella. Se conservan Banco de España y similares.
+- **Matrículas, permisos de residencia, pasaportes, teléfonos y correos.**
+- **Hojas de cotejo** (`core/detectores/formulario.py`): son formularios, así que no se leen como texto
+  sino por geometría. Cada casilla (rectángulo blanco o con borde) se empareja con su rótulo, encima o a
+  la izquierda, y el rótulo decide: Notaría, Notario, CC, CUV, Nº de protocolo, fechas de autorización y
+  adquisición, Vendedor/Comprador/Acreedor/Deudor/Hipotecante/Poderdante/Apoderado/Nombre/Razón social,
+  documento, CP, nombre de vía, número, planta, puerta, municipio, provincia, datos registrales… Se
+  conservan los rótulos, el tipo de vía, la nacionalidad, los importes y la fecha de nacimiento.
 
 Los huecos de plantilla (`*`, "la calle *") se descartan.
 
@@ -186,6 +199,7 @@ Modo sin interfaz (útil para pruebas): `AnonimizadorEscrituras.exe --anonimizar
 src/anonimizador/
   core/documento.py      Texto del PDF con la posición de cada carácter (tolera texto justificado palabra a palabra)
   core/detectores/       Reglas por tipo de dato (personas, fechas, identificadores, registro…)
+                         y formulario.py para las hojas de cotejo
   core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
   core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
   core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato

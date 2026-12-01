@@ -70,6 +70,12 @@ _CTX_DOC = re.compile(r"(d\.?\s?n\.?\s?i|n\.?\s?i\.?\s?f|n\.?\s?i\.?\s?e|c\.?\s?
 _RE_DNI = re.compile(r"(?<![\w.])(?P<v>[XYZ]?\d{1,2}\.?\d{3}\.?\d{3}\s?-?\s?[A-Z])(?![\w])")
 _RE_CIF = re.compile(r"(?<![\w.])(?P<v>[ABCDEFGHJNPQRSUVW]-?\d{2}\.?\d{3}\.?\d{2}-?[0-9A-J])(?![\w])")
 _RE_PASAPORTE = re.compile(r"(?<![\w.])(?P<v>[A-Z]{2,3}\d{6,7}[A-Z]?)(?![\w])")
+_RE_RESIDENCIA = re.compile(
+    r"(?i:permisos?\s+de\s+residencia|tarjeta\s+de\s+residen\w*|tarjeta\s+de\s+identidad\s+de\s+extranjero|"
+    r"T\.?\s?I\.?\s?E\.?)[^.;\d]{0,30}?(?:(?i:n[úu]\s*-?\s*mero|n\.?\s?º)\s*:?\s*)?(?P<v>[A-Z]{0,2}\d{6,10}[A-Z]?)(?![\w])"
+    r"(?:\s+y\s+(?P<v2>[A-Z]{0,2}\d{6,10}[A-Z]?)(?![\w]))?")  # "números E275… y E275…"
+_RE_PASAPORTE_NUM = re.compile(
+    r"(?i:pasaporte)[^.;\d]{0,50}?(?:(?i:n[úu]mero|n\.?\s?º)\s*:?\s*)?(?P<v>[A-Z]{0,3}\d{6,12}[A-Z]?)(?![\w])")
 
 
 def detectar_documentos(doc: TextoDocumento) -> list[Hallazgo]:
@@ -86,6 +92,14 @@ def detectar_documentos(doc: TextoDocumento) -> list[Hallazgo]:
     for m in _RE_PASAPORTE.finditer(doc.texto):
         if re.search(r"pasaporte[^\n]{0,30}$", contexto_previo(doc, m.start(), 40)):
             res.append(Hallazgo("documentos", m.start("v"), m.end("v"), "[PASAPORTE {n}]", compactar(m.group("v"))))
+    for m in _RE_RESIDENCIA.finditer(doc.texto):
+        for g in ("v", "v2"):
+            if m.group(g):
+                res.append(Hallazgo("documentos", m.start(g), m.end(g), "[PERMISO RESIDENCIA {n}]",
+                                    compactar(m.group(g))))
+    # Pasaportes solo numéricos: "pasaporte vigente israelí, número 24296640".
+    for m in _RE_PASAPORTE_NUM.finditer(doc.texto):
+        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), "[PASAPORTE {n}]", compactar(m.group("v"))))
     return res
 
 

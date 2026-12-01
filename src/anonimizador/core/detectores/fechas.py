@@ -7,7 +7,10 @@ import re
 from ..documento import TextoDocumento
 from ..entidades import Hallazgo
 
-_MESES = r"(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)"
+_NOMBRES_MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+                "setiembre", "octubre", "noviembre", "diciembre"]
+# Admite el mes partido a final de línea: "SEP-\nTIEMBRE", "ju-\nlio".
+_MESES = "(?:" + "|".join(r"(?:-\s*)?".join(m) for m in _NOMBRES_MES) + ")"
 _UNIDADES = ["uno", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"]
 _DIAS = (["primero", "diez", "once", "doce", "trece", "catorce", "quince", "dieciseis", "diecisiete",
           "dieciocho", "diecinueve", "veinte", "veintiuno", "veintiun", "veintidos", "veintitres",

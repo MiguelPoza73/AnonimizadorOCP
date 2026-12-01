@@ -57,30 +57,42 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
     ruta = Path(ruta)
     with abrir_pdf(ruta) as doc:
         texto = TextoDocumento.desde_pdf(doc)
+        casillas = det.extraer_casillas(doc)  # hojas de cotejo y otros formularios
     if progreso:
         progreso(30)
 
     hallazgos: list[Hallazgo] = []
-    notario = det.detectar_notario(texto)
-    if "notario" in categorias:
+    formulario = det.es_formulario(casillas)
+    if formulario:
+        # Hoja de cotejo: cada casilla se decide por su rótulo; de los detectores
+        # de texto solo se usan los de formato inequívoco (DNI, IBAN, catastro…).
+        hallazgos += det.detectar_formulario(texto, casillas)
+        otros = {
+            "documentos": det.detectar_documentos, "bancarios": det.detectar_bancarios,
+            "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas,
+            "contacto": det.detectar_contacto, "fechas": det.detectar_fechas,
+        }
+    else:
+        notario = det.detectar_notario(texto)
         hallazgos += notario
-    claves_notario = {h.clave for h in notario if h.clave}
-    personas = det.detectar_personas(texto, claves_notario)
-    for h in personas:
-        if h.categoria in categorias:
-            hallazgos.append(h)
-
-    otros = {
-        "documentos": det.detectar_documentos, "bancarios": det.detectar_bancarios,
-        "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas, "registro": det.detectar_registro,
-        "domicilios": det.detectar_domicilios, "sociedades": det.detectar_sociedades,
-        "contacto": det.detectar_contacto, "fechas": det.detectar_fechas,
-    }
+        claves_notario = {h.clave for h in notario if h.clave}
+        hallazgos += det.detectar_personas(texto, claves_notario)
+        otros = {
+            "documentos": det.detectar_documentos, "bancarios": det.detectar_bancarios,
+            "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas,
+            "registro": det.detectar_registro, "domicilios": det.detectar_domicilios,
+            "sociedades": det.detectar_sociedades, "contacto": det.detectar_contacto,
+            "fechas": det.detectar_fechas,
+        }
     for i, (cat, funcion) in enumerate(otros.items()):
         if cat in categorias:
             hallazgos += funcion(texto)
         if progreso:
             progreso(30 + int(50 * (i + 1) / len(otros)))
+    hallazgos = [h for h in hallazgos if h.categoria in categorias]
+    if formulario:
+        protegidos = det.rangos_protegidos(texto, casillas)
+        hallazgos = [h for h in hallazgos if not any(h.ini < b and a < h.fin for a, b in protegidos)]
 
     entidades = consolidar(texto, hallazgos)
     if progreso:
@@ -142,7 +154,11 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
                 continue
             ent.ocurrencias.append((a, b))
 
-    # 4) Numerar etiquetas "{n}" por orden de aparición.
+    # 4) Descartar entidades que quedan totalmente tapadas por otras.
+    vivas = {id(e) for _, _, e in resolver_solapes(entidades)}
+    entidades = [e for e in entidades if id(e) in vivas]
+
+    # 5) Numerar etiquetas "{n}" por orden de aparición (sin huecos).
     entidades.sort(key=lambda e: min(e.ocurrencias))
     bases = Counter(e.etiqueta for e in entidades if "{n}" in e.etiqueta)
     contador: Counter[str] = Counter()
@@ -153,9 +169,7 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
             num = f" {contador[base]}" if bases[base] > 1 else ""
             ent.etiqueta = base.replace(" {n}", num).replace("{n}", num.strip())
 
-    # 5) Descartar entidades que quedan totalmente tapadas por otras.
-    vivas = {id(e) for _, _, e in resolver_solapes(entidades)}
-    return [e for e in entidades if id(e) in vivas]
+    return entidades
 
 
 def _quitar_variantes_compartidas(entidades: list[Entidad]) -> None:
