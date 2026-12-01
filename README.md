@@ -23,10 +23,16 @@ menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE 
 
 ## Uso (usuarios)
 
-1. Descarga **`AnonimizadorEscrituras.zip`** de la última versión en
-   [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest), descomprímelo (clic derecho →
-   *Extraer todo*) y ejecuta `AnonimizadorEscrituras.exe`. No hace falta instalar nada (ni Python ni
-   librerías): todo va dentro del ejecutable. También está disponible el `.exe` suelto.
+**Descarga directa de la última versión** (estos enlaces apuntan siempre a la más reciente):
+
+- ⬇️ [**AnonimizadorEscrituras.zip**](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.zip) (recomendado)
+- ⬇️ [AnonimizadorEscrituras.exe](https://github.com/MiguelPoza73/AnonimizadorOCP/releases/latest/download/AnonimizadorEscrituras.exe)
+
+Novedades de cada versión en [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases).
+
+1. Descarga el `.zip`, descomprímelo (clic derecho → *Extraer todo*) y ejecuta `AnonimizadorEscrituras.exe`.
+   No hace falta instalar nada (ni Python ni librerías): todo va dentro del ejecutable. **Para actualizar**,
+   descarga la versión nueva y sustituye el `.exe` anterior: los ajustes se conservan.
 2. Ábrelo, arrastra la escritura a la ventana (o pulsa *Seleccionar PDF…*).
 3. **Revisa** la tabla: desmarca lo que no deba ocultarse, cambia el texto sustituto con doble clic o
    añade términos que falten con *+ Añadir término*.
