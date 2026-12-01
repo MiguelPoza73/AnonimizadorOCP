@@ -271,10 +271,10 @@ class VentanaPrincipal(QMainWindow):
         cab = QHBoxLayout()
         info = QVBoxLayout()
         info.setSpacing(2)
-        t = QLabel("Correspondencias")
+        t = QLabel("Qué hay detrás de cada etiqueta")
         t.setObjectName("tituloTarjeta")
-        ayuda = QLabel("Qué dato real hay detrás de cada etiqueta. No forma parte del PDF anonimizado: "
-                       "si la guardas, custódiala como el documento original.")
+        ayuda = QLabel("Tabla de consulta: quién es [PERSONA 1], qué es [CP]… Es solo informativa: el PDF "
+                       "anonimizado no contiene estos datos y no se pueden recuperar a partir de él.")
         ayuda.setObjectName("ayuda")
         ayuda.setWordWrap(True)
         info.addWidget(t)
@@ -306,12 +306,13 @@ class VentanaPrincipal(QMainWindow):
 
         botones = QHBoxLayout()
         b_revisar = QPushButton("←  Volver a revisar")
-        b_revisar.setToolTip("Corregir la selección y generar de nuevo el PDF")
+        b_revisar.setToolTip("Vuelve a la tabla de revisión. No crea ningún PDF: solo se genera uno nuevo "
+                             "si cambias algo y pulsas otra vez «Generar PDF anonimizado».")
         b_revisar.clicked.connect(lambda: self._ir(1))
         b_otra = QPushButton("Anonimizar otro documento")
         b_otra.clicked.connect(self._reiniciar)
-        b_csv = QPushButton("Guardar correspondencias…")
-        b_csv.setToolTip("Exporta la tabla a un archivo aparte (se abre con Excel)")
+        b_csv = QPushButton("Guardar tabla (Excel)…")
+        b_csv.setToolTip("Guarda esta tabla de consulta en un archivo aparte que se abre con Excel")
         b_csv.clicked.connect(self._guardar_correspondencias)
         b_carpeta = QPushButton("Abrir carpeta")
         b_carpeta.clicked.connect(self._abrir_carpeta)
@@ -554,7 +555,7 @@ class VentanaPrincipal(QMainWindow):
 
     def _guardar_correspondencias(self) -> None:
         propuesta = ruta_correspondencias_por_defecto(self._salida)
-        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar tabla de correspondencias", str(propuesta),
+        ruta, _ = QFileDialog.getSaveFileName(self, "Guardar tabla de consulta", str(propuesta),
                                               "Tabla para Excel (*.csv)")
         if not ruta:
             return
@@ -567,9 +568,9 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.warning(self, "No se pudo guardar", f"No se pudo guardar la tabla:\n{e}")
             return
         QMessageBox.information(
-            self, "Correspondencias guardadas",
-            f"Guardadas en:\n{ruta}\n\nEste archivo contiene los datos reales. No lo envíes junto con el "
-            "PDF anonimizado: guárdalo aparte, con el mismo cuidado que el documento original.")
+            self, "Tabla guardada",
+            f"Guardada en:\n{ruta}\n\nEsta tabla contiene los datos reales que se han ocultado. No la envíes "
+            "junto con el PDF anonimizado: quien tuviera los dos sabría de quién se habla.")
 
     def _abrir_carpeta(self) -> None:
         if sys.platform == "win32":

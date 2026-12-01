@@ -1,8 +1,8 @@
-"""Tabla de correspondencias: qué dato real hay detrás de cada etiqueta.
+"""Tabla de consulta: qué dato real hay detrás de cada etiqueta.
 
-Es la "clave" que permite deshacer la anonimización, así que contiene los datos
-personales: se guarda siempre en un archivo aparte, nunca dentro del PDF
-anonimizado, y quien la tenga debe custodiarla como el documento original.
+Es solo informativa: no sirve para revertir el PDF, del que los datos se han
+eliminado de forma irreversible. Pero contiene esos datos reales, así que se
+guarda siempre en un archivo aparte y no debe enviarse junto con el PDF.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def exportar_csv(analisis: Analisis, ruta: str | Path) -> Path:
     ruta = Path(ruta)
     with ruta.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
-        w.writerow([f"CONFIDENCIAL - Correspondencias de {analisis.ruta.name}"])
+        w.writerow([f"CONFIDENCIAL - Datos ocultados en {analisis.ruta.name}"])
         w.writerow(["Etiqueta", "Categoría", "Texto original", "Veces", "Páginas"])
         for c in correspondencias(analisis):
             w.writerow([c.etiqueta, c.categoria, c.original, c.veces, c.paginas])
