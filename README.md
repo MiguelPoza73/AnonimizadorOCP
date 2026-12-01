@@ -45,7 +45,7 @@ Todo se procesa en el propio equipo: la aplicación no se conecta a internet.
 > - **El antivirus corporativo lo pone en cuarentena**: pide a IT que lo autorice. La solución definitiva es
 >   firmar el ejecutable con un certificado de firma de código.
 
-### Limitaciones de la versión 0.1
+### Limitaciones de la versión 0.2
 
 - Solo se trata el **texto digital**. Las páginas escaneadas se señalan como aviso y deben revisarse a mano
   (el OCR llegará en una versión posterior).
@@ -210,7 +210,7 @@ tests/                   Tests y generador de escrituras ficticias
 ### Publicar una versión
 
 1. Actualiza la versión en `src/anonimizador/__init__.py` y `version_info.txt`.
-2. `git tag v0.1.0 && git push origin v0.1.0`
+2. `git tag vX.Y.Z && git push origin vX.Y.Z`
 3. GitHub Actions ejecuta los tests, construye el `.exe`, lo prueba y lo adjunta al Release.
 
 Para construirlo en local: `.\.venv\Scripts\pyinstaller anonimizador.spec` → `dist\AnonimizadorEscrituras.exe`.
