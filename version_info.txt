@@ -5,11 +5,11 @@ VSVersionInfo(
   kids=[
     StringFileInfo([StringTable('0C0A04B0', [
       StringStruct('FileDescription', 'Anonimizador de Escrituras'),
-      StringStruct('FileVersion', '0.3.0-beta.1'),
+      StringStruct('FileVersion', '0.3.0'),
       StringStruct('InternalName', 'AnonimizadorEscrituras'),
       StringStruct('OriginalFilename', 'AnonimizadorEscrituras.exe'),
       StringStruct('ProductName', 'Anonimizador de Escrituras'),
-      StringStruct('ProductVersion', '0.3.0-beta.1')])]),
+      StringStruct('ProductVersion', '0.3.0')])]),
     VarFileInfo([VarStruct('Translation', [3082, 1200])])
   ]
 )

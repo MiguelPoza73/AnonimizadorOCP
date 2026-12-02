@@ -109,7 +109,7 @@ flowchart TD
 La aplicación no se actualiza sola: descarga la nueva versión con los enlaces de arriba y sustituye el
 `.exe` anterior. Las preferencias se conservan. La versión instalada aparece abajo a la derecha de la ventana.
 
-### Limitaciones de la versión 0.3 (beta)
+### Limitaciones de la versión 0.3
 
 - Las **páginas escaneadas** se leen por OCR (reconocimiento de texto en la imagen) y los datos detectados se
   borran de la imagen. El OCR puede leer mal fotocopias, sellos o letra pequeña, y un carácter mal leído
