@@ -46,7 +46,7 @@ _RE_VIA = re.compile(
     r"(?:\s*,?\s*(?:n[úu]mero|n\.?\s?º|n[úu]m\.|s/n)\s*\d*)?")
 # "vecino de 03540 Alicante, avenida…": la vecindad con código postal o calle es un domicilio.
 _RE_VECINO_DOMICILIO = re.compile(
-    r"\bvecin[oa]s?\s+de\s+(?=\d{5}|[^,;\n]{1,40},\s*(?i:calle|avenida|avda|plaza|paseo|camino|carrer|urbanizaci))")
+    r"\bvecin[oa]s?\s+(?:de\s+)?(?=\d{5}|[^,;\n]{1,40},\s*(?i:calle|avenida|avda|plaza|paseo|camino|carrer|urbanizaci))")
 # Colindantes: "LINDA … con la de Bautista Penalva", "con finca de Tomás Bellón".
 _RE_COLINDANTE = re.compile(
     r"\bcon\s+(?:la|el|las|los|finca|casa|propiedad|parcela|solar|vivienda)(?:\s+(?:finca|casa|propiedad))?\s+de\s+"

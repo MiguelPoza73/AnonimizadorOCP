@@ -250,8 +250,13 @@ def detectar_formulario(texto: TextoDocumento, casillas: list[Casilla]) -> list[
 
 
 def es_formulario(casillas: list[Casilla]) -> bool:
-    """Hoja de cotejo u otro formulario: los detectores de prosa no se aplican."""
-    return sum(1 for c in casillas if c.rotulo) >= 15
+    """Hoja de cotejo u otro formulario: los detectores de prosa no se aplican.
+
+    No basta con que haya casillas: algunas escrituras tienen recuadros blancos detrás
+    del texto (p. ej. la cláusula de protección de datos). Exigimos varios rótulos
+    distintos propios de un formulario (Notaría, CP, Nombre de vía, Provincia…)."""
+    conocidos = {c.rotulo for c in casillas if c.rotulo and _es_rotulo_conocido(c.rotulo)}
+    return len(conocidos) >= 6
 
 
 def rangos_protegidos(texto: TextoDocumento, casillas: list[Casilla]) -> list[tuple[int, int]]:

@@ -6,6 +6,7 @@ from anonimizador.core.detectores.identificadores import ccc_valido, cif_valido,
 from anonimizador.core.documento import TextoDocumento
 
 from conftest import PLANTILLA
+from generar_fixtures import crear_hoja_cotejo
 
 
 def texto(cadena: str) -> TextoDocumento:
@@ -177,54 +178,8 @@ def test_direcciones_colindantes_y_fechas_partidas(tmp_path):
         assert esperado in valores, esperado
 
 
-def _hoja_cotejo(ruta):
-    """Formulario sintético con la estructura de una hoja de cotejo: rótulos sobre fondo
-    azul y valores en casillas blancas (encima o a la derecha del rótulo)."""
-    doc = pymupdf.open()
-    page = doc.new_page(width=595, height=842)
-    azul, blanco = (0.74, 0.77, 0.92), (1, 1, 1)
-    page.draw_rect(pymupdf.Rect(30, 30, 575, 820), color=None, fill=azul)
-
-    def casilla(x0, y0, x1, valor, rotulo=None, arriba=False, borde=False):
-        r = pymupdf.Rect(x0, y0, x1, y0 + 9)
-        if borde:
-            page.draw_rect(r, color=(0.23, 0.42, 1.0), fill=None)
-        else:
-            page.draw_rect(r, color=None, fill=blanco)
-        page.insert_text((x0 + 2, y0 + 7), valor, fontname="helv", fontsize=5)
-        if rotulo and arriba:
-            page.insert_text((x0 + 2, y0 - 2), rotulo, fontname="helv", fontsize=5)
-        elif rotulo:
-            page.insert_text((x0 - 45, y0 + 7), rotulo, fontname="helv", fontsize=5)
-
-    page.insert_text((36, 48), "Nº", fontname="helv", fontsize=5)
-    page.insert_text((87, 48), "Folios", fontname="helv", fontsize=5)
-    casilla(34, 50, 62, "4422")
-    casilla(85, 50, 115, "48")
-    casilla(260, 40, 470, "Tarragona", "Notaría:")
-    casilla(260, 53, 470, "Pedro Ficticio Ejemplo", "Notario D/Dª:")
-    casilla(530, 53, 570, "9707325", "CUV:")
-    casilla(90, 120, 100, "3", "Vendedor")
-    casilla(110, 120, 200, "INMUEBLES INVENTADOS, S.L.", borde=True)
-    casilla(90, 140, 100, "7", "Comprador")
-    casilla(110, 140, 200, "LUCIA FALSA MODELO", borde=True)
-    casilla(60, 200, 300, "LUCIA FALSA MODELO", "Nombre", arriba=True)
-    casilla(60, 220, 120, "28001", "CP", arriba=True)
-    casilla(130, 220, 300, "CALLE", "TIPO DE VÍA", arriba=True)
-    casilla(310, 220, 450, "SERRANO", "NOMBRE DE VÍA", arriba=True)
-    casilla(60, 240, 120, "97", "Nº", arriba=True)
-    casilla(310, 200, 450, "NIF - 12345678Z", "Tipo y número de documento", arriba=True)
-    casilla(310, 240, 450, "10/12/1976", "Fecha nacim.", arriba=True)
-    casilla(460, 240, 560, "España", "Nacionalidad", arriba=True)
-    # Un número en una casilla cerca del pie no es un número de página.
-    casilla(60, 745, 120, "26", "Nº", arriba=True)
-    page.insert_text((280, 810), "Página 1 de 1", fontname="helv", fontsize=7)
-    doc.save(ruta)
-    return ruta
-
-
 def test_hoja_de_cotejo(tmp_path):
-    a = analizar(_hoja_cotejo(tmp_path / "hoja.pdf"))
+    a = analizar(crear_hoja_cotejo(tmp_path / "hoja.pdf"))
     valores = {e.valor: (e.categoria, e.etiqueta) for e in a.entidades}
     for dato in ("4422", "Tarragona", "Pedro Ficticio Ejemplo", "9707325", "INMUEBLES INVENTADOS, S.L.",
                  "LUCIA FALSA MODELO", "28001", "SERRANO", "97", "12345678Z", "26"):
@@ -241,7 +196,7 @@ def test_hoja_de_cotejo(tmp_path):
 
 def test_correspondencias(tmp_path):
     from anonimizador.core.correspondencias import correspondencias, exportar_csv
-    a = analizar(_hoja_cotejo(tmp_path / "hoja.pdf"))
+    a = analizar(crear_hoja_cotejo(tmp_path / "hoja.pdf"))
     a.entidades[0].activa = False  # lo desmarcado no aparece: no se ha anonimizado
     filas = {c.etiqueta: c for c in correspondencias(a)}
     assert a.entidades[0].etiqueta not in filas
@@ -251,3 +206,23 @@ def test_correspondencias(tmp_path):
     assert contenido.startswith(b"\xef\xbb\xbf")  # BOM: Excel respeta las tildes
     texto = contenido.decode("utf-8-sig")
     assert "CONFIDENCIAL" in texto and f"{persona.etiqueta};Personas;LUCIA FALSA MODELO;2;1" in texto
+
+
+def test_escritura_con_recuadros_blancos_no_es_hoja_de_cotejo(escritura_ficticia, tmp_path):
+    """Regresión de la 0.2.0: una escritura con recuadros blancos detrás de las líneas
+    (como la cláusula de protección de datos de algunas notarías) se tomaba por hoja de
+    cotejo y dejaban de aplicarse los detectores de escritura."""
+    doc = pymupdf.open(escritura_ficticia)
+    for page in doc:
+        # Un recuadro blanco por línea, contiguos, a partir de la 4ª línea de cada página.
+        bases = sorted({round(ch["origin"][1], 1) for b in page.get_text("rawdict")["blocks"]
+                        for l in b.get("lines", []) for sp in l["spans"] for ch in sp["chars"]})
+        for base in bases[3:-1]:
+            page.draw_rect(pymupdf.Rect(85, base - 10, 515, base + 3.6), color=None, fill=(1, 1, 1),
+                           overlay=False)
+    ruta = tmp_path / "con_recuadros.pdf"
+    doc.save(ruta)
+    original = analizar(escritura_ficticia)
+    con_recuadros = analizar(ruta)
+    assert [(e.valor, e.etiqueta) for e in con_recuadros.entidades] == \
+           [(e.valor, e.etiqueta) for e in original.entidades]

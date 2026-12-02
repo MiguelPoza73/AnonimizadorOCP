@@ -126,6 +126,51 @@ def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3
     return ruta
 
 
+def crear_hoja_cotejo(ruta: str | Path) -> Path:
+    """Formulario sintético con la estructura de una hoja de cotejo: rótulos sobre fondo
+    azul y valores en casillas blancas (encima o a la derecha del rótulo)."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    azul, blanco = (0.74, 0.77, 0.92), (1, 1, 1)
+    page.draw_rect(pymupdf.Rect(30, 30, 575, 820), color=None, fill=azul)
+
+    def casilla(x0, y0, x1, valor, rotulo=None, arriba=False, borde=False):
+        r = pymupdf.Rect(x0, y0, x1, y0 + 9)
+        if borde:
+            page.draw_rect(r, color=(0.23, 0.42, 1.0), fill=None)
+        else:
+            page.draw_rect(r, color=None, fill=blanco)
+        page.insert_text((x0 + 2, y0 + 7), valor, fontname="helv", fontsize=5)
+        if rotulo and arriba:
+            page.insert_text((x0 + 2, y0 - 2), rotulo, fontname="helv", fontsize=5)
+        elif rotulo:
+            page.insert_text((x0 - 45, y0 + 7), rotulo, fontname="helv", fontsize=5)
+
+    page.insert_text((36, 48), "Nº", fontname="helv", fontsize=5)
+    page.insert_text((87, 48), "Folios", fontname="helv", fontsize=5)
+    casilla(34, 50, 62, "4422")
+    casilla(85, 50, 115, "48")
+    casilla(260, 40, 470, "Tarragona", "Notaría:")
+    casilla(260, 53, 470, "Pedro Ficticio Ejemplo", "Notario D/Dª:")
+    casilla(530, 53, 570, "9707325", "CUV:")
+    casilla(90, 120, 100, "3", "Vendedor")
+    casilla(110, 120, 200, "INMUEBLES INVENTADOS, S.L.", borde=True)
+    casilla(90, 140, 100, "7", "Comprador")
+    casilla(110, 140, 200, "LUCIA FALSA MODELO", borde=True)
+    casilla(60, 200, 300, "LUCIA FALSA MODELO", "Nombre", arriba=True)
+    casilla(60, 220, 120, "28001", "CP", arriba=True)
+    casilla(130, 220, 300, "CALLE", "TIPO DE VÍA", arriba=True)
+    casilla(310, 220, 450, "SERRANO", "NOMBRE DE VÍA", arriba=True)
+    casilla(60, 240, 120, "97", "Nº", arriba=True)
+    casilla(310, 200, 450, "NIF - 12345678Z", "Tipo y número de documento", arriba=True)
+    casilla(310, 240, 450, "10/12/1976", "Fecha nacim.", arriba=True)
+    casilla(460, 240, 560, "España", "Nacionalidad", arriba=True)
+    # Un número en una casilla cerca del pie no es un número de página.
+    casilla(60, 745, 120, "26", "Nº", arriba=True)
+    page.insert_text((280, 810), "Página 1 de 1", fontname="helv", fontsize=7)
+    doc.save(ruta)
+    return ruta
+
 if __name__ == "__main__":
     import sys
     destino = Path(sys.argv[1] if len(sys.argv) > 1 else "escritura_ficticia.pdf")

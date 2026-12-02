@@ -270,6 +270,13 @@ $env:PYTHONPATH = "src"
 .\.venv\Scripts\python tests\generar_fixtures.py ejemplo.pdf   # escritura ficticia de prueba
 ```
 
+**Comprobar que un cambio no empeora la detección.** `tests/test_referencia.py` compara lo que se detecta
+en los documentos de prueba ficticios con la referencia guardada en `tests/referencia/`. Si un cambio es una
+mejora intencionada, se revisa la diferencia y se actualiza con `ACTUALIZAR_REFERENCIA=1 python -m pytest
+tests/test_referencia.py`. Para documentos reales (que nunca se suben al repositorio) está
+`tools/regresion.py`: guarda una instantánea con la versión de partida y otra con la nueva, y lista qué
+datos se dejan de detectar, cuáles son nuevos y cuáles cambian de etiqueta.
+
 Modo sin interfaz (útil para pruebas): `AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf]`
 (código de salida 0 = correcto, 1 = error, 2 = datos pendientes tras la verificación).
 
@@ -285,7 +292,8 @@ src/anonimizador/
   core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
   core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato
   gui/                   Interfaz PySide6 (tema.qss = estilo visual)
-tests/                   Tests y generador de escrituras ficticias
+tests/                   Tests, referencias y generador de documentos ficticios
+tools/regresion.py       Comparación de la detección entre versiones con documentos reales
 ```
 
 ### Publicar una versión

@@ -72,7 +72,7 @@ _RE_CIF = re.compile(r"(?<![\w.])(?P<v>[ABCDEFGHJNPQRSUVW]-?\d{2}\.?\d{3}\.?\d{2
 _RE_PASAPORTE = re.compile(r"(?<![\w.])(?P<v>[A-Z]{2,3}\d{6,7}[A-Z]?)(?![\w])")
 _RE_RESIDENCIA = re.compile(
     r"(?i:permisos?\s+de\s+residencia|tarjeta\s+de\s+residen\w*|tarjeta\s+de\s+identidad\s+de\s+extranjero|"
-    r"T\.?\s?I\.?\s?E\.?)[^.;\d]{0,30}?(?:(?i:n[úu]\s*-?\s*mero|n\.?\s?º)\s*:?\s*)?(?P<v>[A-Z]{0,2}\d{6,10}[A-Z]?)(?![\w])"
+    r"T\.?\s?I\.?\s?E\.?)[^.;\d]{0,50}?(?:(?i:n[úu]\s*-?\s*mero|n\.?\s?º)\s*:?\s*)?(?P<v>[A-Z]{0,2}\d{6,10}[A-Z]?)(?![\w])"
     r"(?:\s+y\s+(?P<v2>[A-Z]{0,2}\d{6,10}[A-Z]?)(?![\w]))?")  # "números E275… y E275…"
 _RE_PASAPORTE_NUM = re.compile(
     r"(?i:pasaporte)[^.;\d]{0,50}?(?:(?i:n[úu]mero|n\.?\s?º)\s*:?\s*)?(?P<v>[A-Z]{0,3}\d{6,12}[A-Z]?)(?![\w])")

@@ -1,0 +1,35 @@
+{
+ "datos": [
+  ["Datos registrales", "1.234", "[Nº PROTOCOLO]", 1, "1"],
+  ["Datos registrales", "BARCELONA", "[RESIDENCIA NOTARIO]", 1, "1"],
+  ["Fechas", "veintiocho de noviembre de dos mil veintiséis", "[FECHA]", 1, "1"],
+  ["Notario", "ALBERTO FICTICIO NOTARIAL", "[NOTARIO]", 1, "1"],
+  ["Personas", "JUAN EJEMPLO PRUEBAS", "PARTE A", 7, "1-3"],
+  ["Personas", "LUCÍA FALSA MODELO", "[PERSONA 1]", 1, "1"],
+  ["Domicilios", "Terrassa", "[MUNICIPIO 1]", 1, "1"],
+  ["Domicilios", "calle de los Ensayos número 12, piso 3º, puerta 2ª", "[DOMICILIO PARTE A]", 1, "1"],
+  ["DNI / NIE / NIF", "12345678Z", "[DNI PARTE A]", 1, "1"],
+  ["Contacto", "612 345 678", "[TELÉFONO]", 1, "1"],
+  ["Contacto", "juan.ejemplo@correo-ficticio.es", "[EMAIL]", 1, "1"],
+  ["Personas", "MARÍA INVENTADA DE LA SIMULACIÓN", "PARTE B", 4, "1-3"],
+  ["Domicilios", "Sabadell", "[MUNICIPIO 2]", 7, "1-3"],
+  ["Domicilios", "avenida Imaginaria 45, bajos", "[DOMICILIO PARTE B]", 1, "1"],
+  ["DNI / NIE / NIF", "87654321X", "[DNI PARTE B]", 1, "1"],
+  ["Domicilios", "calle del Ejemplo número 7, planta 1ª, puerta 4ª, de Sabadell", "[DIRECCIÓN FINCA]", 3, "1-3"],
+  ["Datos registrales", "número 3 de Sabadell", "[REGISTRO]", 3, "1-3"],
+  ["Datos registrales", "2.345", "[TOMO]", 3, "1-3"],
+  ["Datos registrales", "678", "[LIBRO]", 3, "1-3"],
+  ["Datos registrales", "90", "[FOLIO]", 3, "1-3"],
+  ["Datos registrales", "11.223", "[FINCA Nº]", 3, "1-3"],
+  ["Datos registrales", "2ª", "[INSCRIPCIÓN]", 3, "1-3"],
+  ["Datos registrales", "08123000456789", "[IDUFIR]", 3, "1-3"],
+  ["Ref. catastral", "9872023VH5797S0001WX", "[REF. CATASTRAL]", 3, "1-3"],
+  ["Personas", "Pedro Anterior Vendedor", "[PERSONA 2]", 3, "1-3"],
+  ["Fechas", "15/03/2010", "[FECHA]", 3, "1-3"],
+  ["Datos registrales", "ABCD1234EFGH5678", "[CSV]", 3, "1-3"],
+  ["IBAN / Cuentas", "ES91 2100 0418 4502 0005 1332", "[IBAN]", 3, "2-3"]
+ ],
+ "avisos": [
+
+ ]
+}
