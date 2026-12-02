@@ -100,21 +100,6 @@ flowchart TD
 > **Importante.** La tabla de consulta contiene los datos reales. Guárdala aparte y no la envíes junto con
 > el PDF anonimizado: quien tuviera los dos sabría de quién se habla.
 
-### Actualizar a una versión nueva
-
-La aplicación no se actualiza sola: descarga la nueva versión con los enlaces de arriba y sustituye el
-`.exe` anterior. Las preferencias se conservan. La versión instalada aparece abajo a la derecha de la ventana.
-
-### Limitaciones de la versión 0.3
-
-- Las **páginas escaneadas** se leen por OCR (reconocimiento de texto en la imagen) y los datos detectados se
-  borran de la imagen. El OCR puede leer mal fotocopias, sellos o letra pequeña, y un carácter mal leído
-  puede hacer que un dato no se reconozca: **revisa siempre esas páginas** (la aplicación indica cuáles son).
-  Las copias de documentos de identidad (DNI, NIE, permisos de residencia) aún no se tapan enteras.
-- El OCR se puede desactivar en la pantalla de carga (*Leer páginas escaneadas*). Entonces las páginas
-  escaneadas solo se señalan para revisarlas a mano.
-- La detección se basa en las fórmulas habituales de escrituras y hojas de cotejo. **Revisa siempre la
-  tabla** antes de generar: es la garantía final.
 
 ## Cómo funciona
 
