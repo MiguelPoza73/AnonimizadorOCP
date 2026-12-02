@@ -118,20 +118,10 @@ La aplicación no se actualiza sola: descarga la nueva versión con los enlaces 
 
 ## Cómo funciona
 
-El proceso completo ocurre en cinco fases, todas en local:
+![Animación: un texto notarial inventado pasa por cinco pasos. Patrones reconoce el DNI; fórmulas notariales reconoce el nombre y el municipio; validación confirma la letra del DNI; el contexto (Don, DNI, vecino de) confirma cada dato; y la sustitución produce la salida con [PERSONA 1], [DNI 1] y [MUNICIPIO 1].](docs/assets/como_lo_detecta.gif)
 
-```mermaid
-flowchart TD
-    P["PDF original"] --> F1
-    F1["<b>1. Extracción</b><br/>texto completo + posición exacta<br/>(página, x, y, tamaño) de cada carácter"] --> T{"¿Tipo de documento?"}
-    T -->|"Escritura (texto corrido)"| F2a["<b>2. Detección por texto</b><br/>anclas notariales + patrones + validación"]
-    T -->|"Hoja de cotejo (formulario)"| F2b["<b>2. Detección por casillas</b><br/>cada casilla se empareja con su rótulo"]
-    F2a --> F3
-    F2b --> F3
-    F3["<b>3. Consolidación</b><br/>agrupa, etiqueta de forma consistente<br/>y propaga a todo el documento"] --> F4
-    F4["<b>4. Revisión humana</b><br/>confirmar, desmarcar, editar, añadir"] --> F5
-    F5["<b>5. Redacción + verificación</b><br/>borra el texto, escribe la etiqueta,<br/>limpia metadatos y comprueba"] --> R["PDF anonimizado"]
-```
+El proceso completo ocurre en cinco fases, todas en el propio equipo: extracción del texto, detección,
+consolidación, revisión humana y redacción con verificación. Se explican a continuación.
 
 ### 1. Extracción del texto con coordenadas
 
