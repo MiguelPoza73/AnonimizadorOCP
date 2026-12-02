@@ -101,7 +101,6 @@ flowchart TD
 > el PDF anonimizado: quien tuviera los dos sabría de quién se habla.
 
 
-## Cómo funciona
 
 ![Animación: un texto notarial inventado pasa por cinco pasos. Patrones reconoce el DNI; fórmulas notariales reconoce el nombre y el municipio; validación confirma la letra del DNI; el contexto (Don, DNI, vecino de) confirma cada dato; y la sustitución produce la salida con [PERSONA 1], [DNI 1] y [MUNICIPIO 1].](docs/assets/como_lo_detecta.gif)
 
