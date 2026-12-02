@@ -1,4 +1,4 @@
-# Anonimizador de Escrituras
+# Anonimizador de Escrituras Notariales
 
 Aplicación de escritorio para Windows que recibe una **escritura notarial** o una **hoja de cotejo** en PDF y
 devuelve **el mismo PDF anonimizado**. Los datos sensibles se **eliminan realmente del archivo** (no se tapan
