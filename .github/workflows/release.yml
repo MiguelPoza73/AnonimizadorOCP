@@ -39,6 +39,15 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode)" }
           if (-not (Test-Path prueba_out.pdf)) { throw "No se generó el PDF anonimizado" }
 
+      - name: Prueba de humo del OCR (escritura escaneada)
+        shell: pwsh
+        run: |
+          python tests/generar_fixtures.py escaneada.pdf --escaneada
+          $p = Start-Process dist/AnonimizadorEscrituras.exe -ArgumentList "--anonimizar","escaneada.pdf","escaneada_out.pdf" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode) con la escritura escaneada" }
+          # El OCR del .exe ha funcionado si el PDF resultante lleva las etiquetas de las partes.
+          python -c "import pymupdf, sys; t = pymupdf.open('escaneada_out.pdf')[0].get_text(); sys.exit(0 if 'PARTE A' in t and 'PARTE B' in t else 'El OCR del .exe no ha anonimizado la escritura escaneada')"
+
       - name: Empaquetar en .zip (Chrome bloquea menos los .zip que los .exe sin firmar)
         shell: pwsh
         run: Compress-Archive -Path dist/AnonimizadorEscrituras.exe -DestinationPath dist/AnonimizadorEscrituras.zip
@@ -56,3 +65,6 @@ jobs:
             dist/AnonimizadorEscrituras.zip
             dist/AnonimizadorEscrituras.exe
           generate_release_notes: true
+          # Las versiones de prueba (v0.3.0-beta.1…) no pasan a ser la "última versión":
+          # los enlaces de descarga del README siguen apuntando a la estable.
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -19,6 +19,8 @@ a = Analysis(
     pathex=["src"],
     datas=[
         ("src/anonimizador/gui/tema.qss", "anonimizador/gui"),
+        # Modelo de español del OCR (Tesseract va integrado en PyMuPDF).
+        ("src/anonimizador/assets/tessdata/spa.traineddata", "anonimizador/assets/tessdata"),
     ],
     hiddenimports=["anonimizador.gui.ventana_principal"],
     excludes=EXCLUIR_QT + ["tkinter", "unittest", "pydoc", "PIL", "numpy"],

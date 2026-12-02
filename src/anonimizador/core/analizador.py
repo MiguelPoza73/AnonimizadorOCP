@@ -52,11 +52,13 @@ def abrir_pdf(ruta: str | Path) -> pymupdf.Document:
     return doc
 
 
-def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None) -> Analisis:
+def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None, ocr: bool = True) -> Analisis:
+    """`ocr`: leer por OCR las páginas escaneadas (las de texto digital no cambian)."""
     categorias = set(TODAS if categorias is None else categorias)
     ruta = Path(ruta)
     with abrir_pdf(ruta) as doc:
-        texto = TextoDocumento.desde_pdf(doc)
+        texto = TextoDocumento.desde_pdf(doc, ocr=ocr, progreso=(lambda p: progreso(int(p * 0.3)))
+                                         if progreso else None)
         casillas = det.extraer_casillas(doc)  # hojas de cotejo y otros formularios
     if progreso:
         progreso(30)
@@ -99,13 +101,26 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
         progreso(100)
 
     avisos = []
+    if texto.paginas_ocr:
+        leidas = [p for p in texto.paginas_ocr if p not in texto.paginas_sin_texto]
+        if leidas:
+            avisos.append(f"Página(s) {_lista(leidas)} escaneadas: se han leído por OCR. El OCR puede leer mal "
+                          "fotocopias, sellos o letra pequeña: revisa especialmente estas páginas.")
     if texto.paginas_sin_texto:
-        pags = ", ".join(map(str, texto.paginas_sin_texto))
-        avisos.append(f"Página(s) {pags} sin texto digital (escaneadas): no se anonimizan en esta versión. "
-                      "Revísalas manualmente.")
+        if ocr and texto.paginas_ocr:
+            avisos.append(f"Página(s) {_lista(texto.paginas_sin_texto)}: el OCR no ha podido leer texto. "
+                          "Revísalas manualmente.")
+        else:
+            avisos.append(f"Página(s) {_lista(texto.paginas_sin_texto)} sin texto digital (escaneadas) y sin "
+                          "OCR: no se anonimizan. Revísalas manualmente.")
     if len(texto.texto.strip()) < 50:
         avisos.append("El PDF no contiene texto digital. Esta versión solo trata escrituras digitales.")
     return Analisis(ruta, texto, entidades, avisos)
+
+
+def _lista(paginas: list[int]) -> str:
+    from .correspondencias import rango_paginas
+    return rango_paginas(paginas)
 
 
 def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad]:

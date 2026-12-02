@@ -8,13 +8,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtGui import QBrush, QColor, QDesktopServices
-from PySide6.QtWidgets import (QAbstractItemView, QApplication,QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QMainWindow, QMessageBox, QProgressBar, QPushButton,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import __version__
 from ..core.analizador import TODAS, Analisis, analizar
+from ..core.ocr import ocr_disponible
 from ..core.correspondencias import (correspondencias, exportar_csv, rango_paginas,
                                      ruta_correspondencias_por_defecto)
 from ..core.entidades import CATEGORIAS
@@ -103,9 +104,9 @@ class VentanaPrincipal(QMainWindow):
         c.setContentsMargins(32, 22, 32, 22)
         c.setSpacing(18)
 
-        tarjeta = Tarjeta("Escritura a anonimizar",
-                          "Escrituras en PDF con texto digital. Las páginas escaneadas se señalarán "
-                          "para revisarlas a mano (aún no se procesan por OCR).")
+        tarjeta = Tarjeta("Documento a anonimizar",
+                          "Escrituras y hojas de cotejo en PDF. Las páginas escaneadas se leen por OCR "
+                          "(reconocimiento de texto en la imagen), en el propio equipo.")
         self.zona = ZonaSoltar()
         self.zona.boton.clicked.connect(self._elegir_pdf)
         self.zona.archivo.connect(self._analizar)
@@ -146,6 +147,17 @@ class VentanaPrincipal(QMainWindow):
             enlaces.addWidget(e)
         enlaces.addStretch()
         cats.capa.addLayout(enlaces)
+        self.chk_ocr = QCheckBox("Leer páginas escaneadas (OCR)")
+        self.chk_ocr.setToolTip("Reconoce el texto de las páginas que son imágenes (escaneos, fotocopias) para "
+                                "anonimizarlas también. Tarda unos segundos por página. Si lo desactivas, esas "
+                                "páginas solo se señalan para revisarlas a mano.")
+        self.chk_ocr.setChecked(self.ajustes.value("ocr", True, type=bool))
+        self.chk_ocr.setEnabled(ocr_disponible())
+        if not ocr_disponible():
+            self.chk_ocr.setChecked(False)
+            self.chk_ocr.setToolTip("No se encuentra el modelo de idioma del OCR.")
+        cats.capa.addSpacing(6)
+        cats.capa.addWidget(self.chk_ocr)
         c.addWidget(cats, 1)
         return w
 
@@ -351,9 +363,11 @@ class VentanaPrincipal(QMainWindow):
         self.ajustes.setValue("ultima_carpeta", str(ruta.parent))
         self.ajustes.setValue("categorias", sorted(categorias))
         self.ajustes.setValue("categorias_vistas", list(TODAS))
+        ocr = self.chk_ocr.isChecked()
+        self.ajustes.setValue("ocr", ocr)
         self.zona.ocupado(True, f"Analizando «{ruta.name}»…")
         self._hilo = en_segundo_plano(
-            self, lambda prog: analizar(ruta, categorias, prog),
+            self, lambda prog: analizar(ruta, categorias, prog, ocr=ocr),
             self.zona.progreso.setValue, self._analisis_listo, self._fallo_analisis)
 
     def _fallo_analisis(self, mensaje: str) -> None:

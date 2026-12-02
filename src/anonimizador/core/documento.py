@@ -22,6 +22,9 @@ class Glifo:
     base: float  # línea base (coordenada y)
     tam: float  # tamaño de fuente
     negrita: bool
+    y0: float = 0.0  # caja vertical del carácter
+    y1: float = 0.0
+    ocr: bool = False  # leído por OCR de una imagen (no es texto digital)
 
 
 @dataclass(slots=True)
@@ -34,9 +37,16 @@ class Tramo:
     base: float
     tam: float
     negrita: bool
+    y0: float = 0.0
+    y1: float = 0.0
+    ocr: bool = False
 
     @property
     def rect(self) -> pymupdf.Rect:
+        if self.ocr:
+            # En una imagen se borran píxeles: caja del OCR con un pequeño margen
+            # para no dejar restos de los trazos de las letras.
+            return pymupdf.Rect(self.x0 - 1.5, self.y0 - 1.5, self.x1 + 1.5, self.y1 + 1.5)
         # Caja vertical ajustada a la línea para no tocar las líneas vecinas.
         return pymupdf.Rect(self.x0 + 0.1, self.base - 0.72 * self.tam,
                             self.x1 - 0.1, self.base + 0.2 * self.tam)
@@ -64,7 +74,8 @@ class TextoDocumento:
     texto: str
     glifos: list[Glifo | None]
     num_paginas: int
-    paginas_sin_texto: list[int] = field(default_factory=list)
+    paginas_sin_texto: list[int] = field(default_factory=list)  # ni texto digital ni OCR legible
+    paginas_ocr: list[int] = field(default_factory=list)  # leídas por OCR (numeradas desde 1)
     plegado: str = ""
 
     def __post_init__(self) -> None:
@@ -74,10 +85,18 @@ class TextoDocumento:
 
     # ------------------------------------------------------------------ carga
     @classmethod
-    def desde_pdf(cls, doc: pymupdf.Document) -> "TextoDocumento":
+    def desde_pdf(cls, doc: pymupdf.Document, ocr: bool = False, forzar_ocr: set[int] | None = None,
+                  progreso=None) -> "TextoDocumento":
+        """`ocr`: leer por OCR las páginas sin texto digital. `forzar_ocr`: números de página
+        (desde 0) que se leen siempre por OCR (verificación de un PDF ya anonimizado)."""
+        from .ocr import ocr_disponible, textpage_ocr
+
         partes: list[str] = []
         glifos: list[Glifo | None] = []
         sin_texto: list[int] = []
+        con_ocr: list[int] = []
+        forzar_ocr = forzar_ocr or set()
+        ocr = (ocr or bool(forzar_ocr)) and ocr_disponible()
 
         def sep(s: str) -> None:
             partes.append(s)
@@ -85,8 +104,13 @@ class TextoDocumento:
 
         for num, page in enumerate(doc):
             lineas = lineas_de_pagina(page)
+            if ocr and (num in forzar_ocr or sum(len(l) for l in lineas) < 20):
+                lineas = lineas_de_pagina(page, textpage_ocr(page))
+                con_ocr.append(num + 1)
             if sum(len(l) for l in lineas) < 20:
                 sin_texto.append(num + 1)
+            if progreso:
+                progreso(int(100 * (num + 1) / doc.page_count))
             alto = page.rect.height
             for n, linea in enumerate(lineas):
                 texto_linea = "".join(c for c, _ in linea)
@@ -103,7 +127,7 @@ class TextoDocumento:
                     glifos.append(g)
                 sep("\n")
             sep("\n")
-        return cls("".join(partes), glifos, doc.page_count, sin_texto)
+        return cls("".join(partes), glifos, doc.page_count, sin_texto, con_ocr)
 
     # --------------------------------------------------------------- búsqueda
     def buscar(self, termino: str) -> list[tuple[int, int]]:
@@ -125,17 +149,23 @@ class TextoDocumento:
                 ult.x0 = min(ult.x0, g.x0)
                 ult.x1 = max(ult.x1, g.x1)
                 ult.tam = max(ult.tam, g.tam)
+                ult.y0 = min(ult.y0, g.y0)
+                ult.y1 = max(ult.y1, g.y1)
             else:
-                res.append(Tramo(g.pagina, g.x0, g.x1, g.base, g.tam, g.negrita))
+                res.append(Tramo(g.pagina, g.x0, g.x1, g.base, g.tam, g.negrita, g.y0, g.y1, g.ocr))
         return res
 
     def paginas(self, ini: int, fin: int) -> set[int]:
         return {g.pagina + 1 for g in self.glifos[ini:fin] if g is not None}
 
 
-def lineas_de_pagina(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]:
+def lineas_de_pagina(page: pymupdf.Page, textpage: pymupdf.TextPage | None = None
+                     ) -> list[list[tuple[str, Glifo | None]]]:
+    """Líneas de la página. Con `textpage` (resultado del OCR) se leen de ahí."""
     crudo: list[tuple[str, Glifo]] = []
-    datos = page.get_text("rawdict", flags=pymupdf.TEXT_PRESERVE_LIGATURES | pymupdf.TEXT_MEDIABOX_CLIP)
+    es_ocr = textpage is not None
+    datos = page.get_text("rawdict", flags=pymupdf.TEXT_PRESERVE_LIGATURES | pymupdf.TEXT_MEDIABOX_CLIP,
+                          textpage=textpage)
     for bloque in datos["blocks"]:
         if bloque.get("type") != 0:
             continue
@@ -149,8 +179,8 @@ def lineas_de_pagina(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]
                     c = ch["c"]
                     if not c or c.isspace() or c == "­":
                         continue
-                    x0, _, x1, _ = ch["bbox"]
-                    crudo.append((c, Glifo(page.number, x0, x1, ch["origin"][1], tam, negrita)))
+                    x0, y0, x1, y1 = ch["bbox"]
+                    crudo.append((c, Glifo(page.number, x0, x1, ch["origin"][1], tam, negrita, y0, y1, es_ocr)))
 
     # Agrupar por línea base.
     crudo.sort(key=lambda t: (round(t[1].base, 1), t[1].x0))

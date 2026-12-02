@@ -25,9 +25,9 @@ from anonimizador.core.analizador import analizar  # noqa: E402
 from anonimizador.core.correspondencias import correspondencias  # noqa: E402
 
 
-def resumen(ruta: Path) -> dict:
+def resumen(ruta: Path, ocr: bool = True) -> dict:
     """Qué se anonimiza en un documento: [categoría, texto original, etiqueta, veces, páginas]."""
-    a = analizar(ruta)
+    a = analizar(ruta, ocr=ocr)
     return {
         "datos": [[c.categoria, c.original, c.etiqueta, c.veces, c.paginas] for c in correspondencias(a)],
         "avisos": a.avisos,
@@ -45,11 +45,11 @@ def a_json(datos: dict) -> str:
     return "\n".join(lineas) + "\n}\n"
 
 
-def instantanea(rutas: list[Path]) -> dict:
+def instantanea(rutas: list[Path], ocr: bool = True) -> dict:
     pdfs: list[Path] = []
     for r in rutas:
         pdfs += sorted(r.glob("*.pdf")) if r.is_dir() else [r]
-    return {p.name: resumen(p) for p in pdfs}
+    return {p.name: resumen(p, ocr) for p in pdfs}
 
 
 def comparar(antes: dict, despues: dict) -> int:
@@ -85,12 +85,13 @@ def main() -> None:
     i = sub.add_parser("instantanea")
     i.add_argument("rutas", nargs="+", type=Path)
     i.add_argument("-o", "--salida", type=Path, required=True)
+    i.add_argument("--sin-ocr", action="store_true", help="no leer por OCR las páginas escaneadas")
     c = sub.add_parser("comparar")
     c.add_argument("antes", type=Path)
     c.add_argument("despues", type=Path)
     args = ap.parse_args()
     if args.orden == "instantanea":
-        datos = instantanea(args.rutas)
+        datos = instantanea(args.rutas, ocr=not args.sin_ocr)
         args.salida.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(datos)} documento(s) → {args.salida}")
     else:

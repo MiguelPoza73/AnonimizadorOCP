@@ -12,13 +12,15 @@ def _recurso(nombre: str) -> Path:
 
 
 def _modo_sin_interfaz(args: list[str]) -> int:
-    """AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf]
+    """AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf] [--sin-ocr]
     Código de salida: 0 correcto, 1 error, 2 datos pendientes tras la verificación."""
     from anonimizador.core.analizador import analizar
     from anonimizador.core.redactor import anonimizar
 
     try:
-        analisis = analizar(args[0])
+        ocr = "--sin-ocr" not in args
+        args = [a for a in args if not a.startswith("--")]
+        analisis = analizar(args[0], ocr=ocr)
         r = anonimizar(analisis, args[1] if len(args) > 1 else None)
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: {e}", file=sys.stderr)

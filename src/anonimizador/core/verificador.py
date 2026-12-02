@@ -16,7 +16,9 @@ def verificar(ruta_salida: str | Path, analisis: "Analisis") -> list[str]:
     """Para cada entidad activa, el número de apariciones en el PDF de salida debe
     ser igual a las apariciones originales menos las que se han tapado (normalmente 0)."""
     with pymupdf.open(ruta_salida) as doc:
-        salida = TextoDocumento.desde_pdf(doc)
+        # Las páginas escaneadas se vuelven a leer por OCR: el dato tiene que haber
+        # desaparecido de la imagen, no solo del texto.
+        salida = TextoDocumento.desde_pdf(doc, forzar_ocr={p - 1 for p in analisis.texto.paginas_ocr})
         meta = plegar(" ".join(v for v in (doc.metadata or {}).values() if v))
 
     tapados = [(a, b) for a, b, _ in analisis.ocurrencias_finales()]

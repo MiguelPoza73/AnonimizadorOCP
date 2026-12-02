@@ -61,7 +61,10 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
             antes = _glifos_fuera(page, rects)
             for r in rects:
                 page.add_redact_annot(r, fill=(1, 1, 1))
-            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE,
+            # Página escaneada: el dato está en la imagen y se borran sus píxeles.
+            escaneada = any(t.ocr for t, _ in elementos)
+            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS if escaneada
+                                  else pymupdf.PDF_REDACT_IMAGE_NONE,
                                   graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
                                   text=pymupdf.PDF_REDACT_TEXT_REMOVE)
             if _glifos_fuera(page, rects) != antes:

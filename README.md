@@ -84,7 +84,8 @@ flowchart TD
 ```
 
 1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF a la
-   ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo.
+   ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo. Con *Leer páginas
+   escaneadas (OCR)* marcado, las páginas que son imágenes también se leen y se anonimizan.
 2. **Revisar.** La tabla muestra cada dato detectado: categoría, texto original, etiqueta que lo sustituirá,
    cuántas veces aparece y en qué páginas. Nada se ha borrado todavía.
    - Quita la marca de lo que **no** deba ocultarse.
@@ -108,10 +109,14 @@ flowchart TD
 La aplicación no se actualiza sola: descarga la nueva versión con los enlaces de arriba y sustituye el
 `.exe` anterior. Las preferencias se conservan. La versión instalada aparece abajo a la derecha de la ventana.
 
-### Limitaciones de la versión 0.2
+### Limitaciones de la versión 0.3 (beta)
 
-- Solo se trata el **texto digital**. Las páginas escaneadas se señalan como aviso y deben revisarse a mano
-  (el OCR llegará en una versión posterior).
+- Las **páginas escaneadas** se leen por OCR (reconocimiento de texto en la imagen) y los datos detectados se
+  borran de la imagen. El OCR puede leer mal fotocopias, sellos o letra pequeña, y un carácter mal leído
+  puede hacer que un dato no se reconozca: **revisa siempre esas páginas** (la aplicación indica cuáles son).
+  Las copias de documentos de identidad (DNI, NIE, permisos de residencia) aún no se tapan enteras.
+- El OCR se puede desactivar en la pantalla de carga (*Leer páginas escaneadas*). Entonces las páginas
+  escaneadas solo se señalan para revisarlas a mano.
 - La detección se basa en las fórmulas habituales de escrituras y hojas de cotejo. **Revisa siempre la
   tabla** antes de generar: es la garantía final.
 
@@ -148,6 +153,13 @@ caracteres. También:
 
 Así cada carácter del texto sabe en qué página y en qué rectángulo está, y cualquier dato detectado se puede
 localizar exactamente en el PDF, aunque ocupe varias líneas o páginas.
+
+**Páginas escaneadas (OCR).** Si una página no tiene texto digital, `core/ocr.py` la lee con **Tesseract**,
+el motor de OCR que lleva integrado PyMuPDF, a 300 ppp y con el modelo de español
+(`assets/tessdata/spa.traineddata`). El OCR devuelve cada carácter con su rectángulo, así que esas páginas
+entran en el mismo flujo que las digitales: se detectan los datos con las mismas reglas y se propagan entre
+páginas (un nombre del texto digital se busca también en los anexos escaneados). Las páginas con texto
+digital se leen exactamente igual con el OCR activado o desactivado, y hay una prueba que lo garantiza.
 
 ### 2. Detección
 
@@ -232,7 +244,8 @@ consulta (`core/correspondencias.py`) muestra la relación etiqueta → dato rea
 
 `core/redactor.py` usa la **redacción nativa de PyMuPDF**: los caracteres se eliminan del flujo de contenido
 del PDF (no se dibuja un recuadro encima), así que el dato no se puede recuperar copiando el texto ni con
-herramientas de edición. Después:
+herramientas de edición. En las páginas escaneadas el dato está en la imagen: se **borran sus píxeles**
+(se sustituyen por blanco en la propia imagen), no se tapan. Después:
 
 - escribe la etiqueta en Courier (la tipografía de las escrituras), alineada con la línea base original y
   ajustando el tamaño al hueco disponible;
@@ -248,7 +261,8 @@ presente en el texto ni en los metadatos. Si quedara alguno, la aplicación lo m
 | Herramienta | Uso |
 |---|---|
 | [Python 3.12](https://www.python.org/) | Lenguaje de la aplicación |
-| [PyMuPDF](https://pymupdf.readthedocs.io/) (MuPDF) | Lectura del PDF con coordenadas de cada carácter, redacción real del texto, escritura de etiquetas y limpieza de metadatos |
+| [PyMuPDF](https://pymupdf.readthedocs.io/) (MuPDF) | Lectura del PDF con coordenadas de cada carácter, redacción real del texto y de los píxeles de las imágenes, escritura de etiquetas y limpieza de metadatos |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) (integrado en PyMuPDF) | OCR de las páginas escaneadas, con el [modelo de español](https://github.com/tesseract-ocr/tessdata) |
 | [PySide6](https://doc.qt.io/qtforpython/) (Qt 6) | Interfaz gráfica: ventana, arrastrar y soltar, tabla de revisión, trabajo en segundo plano (`QThread`) |
 | Qt Style Sheets (`tema.qss`) | Estética de la interfaz: paleta azul, tarjetas, chips y botones |
 | `re`, `unicodedata` (biblioteca estándar) | Patrones de detección y normalización de mayúsculas y tildes |
@@ -310,5 +324,6 @@ Para construirlo en local: `.\.venv\Scripts\pyinstaller anonimizador.spec` → `
 ### Licencias
 
 Usa [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL-3.0) y [PySide6](https://doc.qt.io/qtforpython/) (LGPL-3.0).
+El motor Tesseract y su modelo de español tienen licencia Apache 2.0.
 Para uso interno no plantea problemas. Distribuir el ejecutable fuera de la empresa con el código cerrado
 requeriría una licencia comercial de PyMuPDF.

@@ -171,7 +171,33 @@ def crear_hoja_cotejo(ruta: str | Path) -> Path:
     doc.save(ruta)
     return ruta
 
+
+def escanear(origen: str | Path, ruta: str | Path, dpi: int = 200, paginas: set[int] | None = None) -> Path:
+    """Convierte páginas de un PDF en imágenes (sin texto), como un escaneo.
+    `paginas`: números de página (desde 0) a escanear; por defecto, todas."""
+    ruta = Path(ruta)
+    src = pymupdf.open(origen)
+    out = pymupdf.open()
+    for page in src:
+        if paginas is not None and page.number not in paginas:
+            out.insert_pdf(src, from_page=page.number, to_page=page.number)
+            continue
+        pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+        nueva = out.new_page(width=page.rect.width, height=page.rect.height)
+        nueva.insert_image(nueva.rect, pixmap=pix)
+    out.save(ruta)
+    return ruta
+
+
+def crear_escritura_escaneada(ruta: str | Path, paginas: set[int] | None = None) -> Path:
+    """Escritura ficticia con todas (o algunas) de sus páginas escaneadas."""
+    ruta = Path(ruta)
+    digital = crear_escritura(ruta.with_name(ruta.stem + "_digital.pdf"))
+    return escanear(digital, ruta, paginas=paginas)
+
 if __name__ == "__main__":
     import sys
-    destino = Path(sys.argv[1] if len(sys.argv) > 1 else "escritura_ficticia.pdf")
-    print(crear_escritura(destino))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    destino = Path(args[0] if args else "escritura_ficticia.pdf")
+    # --escaneada: la misma escritura, pero con las páginas como imágenes (para probar el OCR).
+    print(crear_escritura_escaneada(destino) if "--escaneada" in sys.argv else crear_escritura(destino))
