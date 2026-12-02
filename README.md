@@ -7,14 +7,6 @@ aplicación no se conecta a internet.
 
 ![Cada dato del texto se resalta y se sustituye por su etiqueta: el notario por [NOTARIO], las personas por [PERSONA 1] y [PERSONA 2], el DNI, el domicilio, la fecha, la referencia catastral y la cuenta por sus etiquetas. El importe se conserva.](docs/assets/como_funciona.gif)
 
-<sub>Ejemplo con datos inventados. La animación se genera con `tools/generar_gif.py`.</sub>
-
-```mermaid
-flowchart LR
-    A["PDF original<br/>(escritura u hoja de cotejo)"] --> B["Anonimizador<br/>(en el propio equipo)"]
-    B --> C["PDF anonimizado<br/>nombre_anonimizado.pdf"]
-    B -.->|opcional| D["Tabla de consulta<br/>etiqueta = dato real (.csv)"]
-```
 
 | Dato | Se sustituye por |
 |---|---|
