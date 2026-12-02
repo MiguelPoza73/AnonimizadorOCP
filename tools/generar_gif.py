@@ -29,6 +29,10 @@ TEXTO = [
 ANCHO, MARGEN, TAM_TEXTO, TAM_TITULO, INTERLINEA = 900, 44, 21, 32, 34
 FONDO, TARJETA, BORDE, TEXTO_C, TITULO_C = "#F6F7F9", "#FFFFFF", "#DDE1E6", "#1F2328", "#1F2328"
 RESALTE, ETIQUETA_F, ETIQUETA_T = "#FDE7A8", "#E6E9EE", "#3B4250"
+CURSOR = "#2F6DB5"
+
+# Tiempos en milisegundos.
+T_INICIO, T_PALABRA, T_RESALTE, T_ETIQUETA, T_FINAL = 2000, 140, 1100, 1300, 5000
 
 
 def _fuente(tam: int, negrita: bool = False) -> ImageFont.FreeTypeFont:
@@ -69,7 +73,8 @@ def _maquetar(estado: list[str]) -> list[list[tuple[float, str, str, int]]]:
     lineas, actual, x = [], [], 0.0
     for palabra, estilo, i in _palabras(estado):
         w = F_TEXTO.getlength(palabra.rstrip()) + (14 if estilo == "etiqueta" else 0)
-        if actual and x + w > ancho_max:
+        # La puntuación nunca empieza línea: va pegada a la palabra anterior.
+        if actual and x + w > ancho_max and palabra[:1] not in ".,;:":
             lineas.append(actual)
             actual, x = [], 0.0
         actual.append((x, palabra, estilo, i))
@@ -78,7 +83,9 @@ def _maquetar(estado: list[str]) -> list[list[tuple[float, str, str, int]]]:
     return lineas
 
 
-def _fotograma(estado: list[str], alto: int) -> Image.Image:
+def _fotograma(estado: list[str], alto: int, cursor: tuple[int, int] | None = None) -> Image.Image:
+    """`cursor`: (trozo, nº de palabra dentro del trozo) tras la que se dibuja la barra del cursor;
+    (trozo, -1) la pone delante del trozo."""
     img = Image.new("RGB", (ANCHO, alto), FONDO)
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((MARGEN - 20, 20, ANCHO - MARGEN + 20, alto - 20), radius=10, fill=TARJETA, outline=BORDE)
@@ -98,34 +105,46 @@ def _fotograma(estado: list[str], alto: int) -> Image.Image:
                 j += 1
             xf = linea[j][0] + F_TEXTO.getlength(linea[j][1].rstrip()) + (14 if estilo == "etiqueta" else 0)
             color = RESALTE if estilo == "resaltado" else ETIQUETA_F
-            d.rounded_rectangle((MARGEN + 10 + x0 - 3, y - 3, MARGEN + 10 + xf + 3, y + TAM_TEXTO + 8),
+            dcha = 3 if estilo == "etiqueta" else 1  # sin tapar la coma que sigue al dato
+            d.rounded_rectangle((MARGEN + 10 + x0 - 3, y - 3, MARGEN + 10 + xf + dcha, y + TAM_TEXTO + 8),
                                 radius=5, fill=color)
             k = j + 1
-        for x0, palabra, estilo, _ in linea:
+        visto: dict[int, int] = {}
+        for x0, palabra, estilo, i in linea:
             dx = 7 if estilo == "etiqueta" else 0
             d.text((MARGEN + 10 + x0 + dx, y), palabra, font=F_TEXTO,
                    fill=ETIQUETA_T if estilo == "etiqueta" else TEXTO_C)
+            n = visto[i] = visto.get(i, -1) + 1  # nº de palabra dentro de su trozo
+            if cursor is None or cursor[0] != i or cursor[1] not in (n, -1) or (cursor[1] == -1 and n):
+                continue
+            ancho = F_TEXTO.getlength(palabra.rstrip()) + (14 if estilo == "etiqueta" else 0)
+            xc = MARGEN + 10 + x0 + (ancho + 3 if cursor[1] == n else -3)
+            d.rectangle((xc, y - 2, xc + 2, y + TAM_TEXTO + 6), fill=CURSOR)
         y += INTERLINEA
     return img
 
 
 def generar(salida: Path = SALIDA) -> Path:
-    datos = [i for i, (_, e) in enumerate(TEXTO) if e]
     estado = ["original"] * len(TEXTO)
-    secuencia: list[tuple[list[str], int]] = [(estado[:], 1800)]
-    for i in datos:
-        estado[i] = "resaltado"
-        secuencia.append((estado[:], 450))
-        estado[i] = "etiqueta"
-        secuencia.append((estado[:], 550))
-    secuencia.append((estado[:], 3500))
-    alto = max(124 + len(_maquetar(e)) * INTERLINEA for e, _ in secuencia) + 40
-    fotogramas = [_fotograma(e, alto) for e, _ in secuencia]
+    secuencia: list[tuple[list[str], tuple[int, int] | None, int]] = [(estado[:], (0, -1), T_INICIO)]
+    for i, (texto, etiqueta) in enumerate(TEXTO):
+        if etiqueta:
+            # El cursor llega al dato: se resalta entero, se sustituye y el cursor salta detrás.
+            estado[i] = "resaltado"
+            secuencia.append((estado[:], (i, -1), T_RESALTE))
+            estado[i] = "etiqueta"
+            secuencia.append((estado[:], (i, 0), T_ETIQUETA))
+            continue
+        for k, palabra in enumerate(texto.split(" ")):
+            if palabra:
+                secuencia.append((estado[:], (i, k), T_PALABRA))
+    secuencia.append((estado[:], None, T_FINAL))
+    alto = max(124 + len(_maquetar(e)) * INTERLINEA for e, _, _ in secuencia) + 40
+    fotogramas = [_fotograma(e, alto, c) for e, c, _ in secuencia]
     salida.parent.mkdir(parents=True, exist_ok=True)
     fotogramas[0].save(salida, save_all=True, append_images=fotogramas[1:],
-                       duration=[t for _, t in secuencia], loop=0, optimize=True)
+                       duration=[t for _, _, t in secuencia], loop=0, optimize=True)
     return salida
-
 
 if __name__ == "__main__":
     print(generar(Path(sys.argv[1]) if len(sys.argv) > 1 else SALIDA))
