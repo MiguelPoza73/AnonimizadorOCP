@@ -82,11 +82,17 @@ flowchart TD
 1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF a la
    ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo. Con *Leer páginas
    escaneadas (OCR)* marcado, las páginas que son imágenes también se leen y se anonimizan.
+
+   ![Pantalla Cargar: se marcan las categorías de datos y se arrastra la escritura de demostración a la ventana; el programa la analiza.](docs/assets/demo_1_cargar.gif)
+
 2. **Revisar.** La tabla muestra cada dato detectado: categoría, texto original, etiqueta que lo sustituirá,
    cuántas veces aparece y en qué páginas. Nada se ha borrado todavía.
    - Quita la marca de lo que **no** deba ocultarse.
    - Doble clic en *Se sustituye por* para cambiar la etiqueta.
    - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
+
+   ![Pantalla Revisar: se recorre la tabla de datos detectados, se desmarcan algunos y se filtra por categoría.](docs/assets/demo_2_revisar.gif)
+
 3. **Generar.** Pulsa *Generar PDF anonimizado* y elige dónde guardarlo (por defecto,
    `<nombre>_anonimizado.pdf`). El original nunca se modifica.
 4. **Verificación.** La aplicación vuelve a leer el PDF generado. En verde, ningún dato marcado queda en el
@@ -97,8 +103,18 @@ flowchart TD
      otra vez *Generar PDF anonimizado* se crea un PDF nuevo.
    - *Guardar tabla (Excel)…* la guarda en un `.csv` aparte.
 
+   ![Pantalla Guardar: verificación superada, tabla de consulta, guardado de la tabla para Excel y apertura del PDF anonimizado.](docs/assets/demo_3_guardar.gif)
+
+
 > **Importante.** La tabla de consulta contiene los datos reales. Guárdala aparte y no la envíes junto con
 > el PDF anonimizado: quien tuviera los dos sabría de quién se habla.
+
+El resultado, junto a la tabla de consulta: cada etiqueta del PDF anonimizado se puede buscar en la tabla
+para saber qué dato hay detrás.
+
+![La aplicación con la tabla de consulta a la izquierda y el PDF anonimizado a la derecha; al buscar una etiqueta en la tabla aparece el dato real que sustituye.](docs/assets/demo_4_comparar.gif)
+
+<sub>Grabaciones con documentos de demostración inventados.</sub>
 
 
 
