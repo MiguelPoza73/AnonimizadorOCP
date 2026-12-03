@@ -33,6 +33,8 @@ class Hallazgo:
     clave: str | None = None  # agrupa hallazgos de la misma entidad
     variantes: list[str] = field(default_factory=list)  # textos extra a buscar
     valor: str | None = None  # texto completo si el dato ocupa varios trozos (casilla de dos líneas)
+    pagina_completa: int | None = None  # se tapa la página entera (número desde 0)
+    propagar: bool = True  # buscar el valor en todo el documento (no con lecturas dudosas del OCR)
 
 
 @dataclass
@@ -44,6 +46,8 @@ class Entidad:
     variantes: list[str] = field(default_factory=list)
     activa: bool = True
     manual: bool = False
+    pagina_completa: int | None = None  # copia de documento de identidad: se tapa la página entera
+    propagar: bool = True
 
     @property
     def nombre_categoria(self) -> str:

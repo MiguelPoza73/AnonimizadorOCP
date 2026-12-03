@@ -195,6 +195,46 @@ def crear_escritura_escaneada(ruta: str | Path, paginas: set[int] | None = None)
     digital = crear_escritura(ruta.with_name(ruta.stem + "_digital.pdf"))
     return escanear(digital, ruta, paginas=paginas)
 
+
+def crear_anexos_escaneados(ruta: str | Path) -> Path:
+    """Escritura ficticia (digital) seguida de anexos escaneados como los de una escritura real:
+    copia de un permiso de residencia, una ficha de consulta con rótulos (algunos mal escritos,
+    como los lee el OCR), una nota registral con bloque de titularidad y un cheque en horizontal."""
+    ruta = Path(ruta)
+    base = crear_escritura(ruta.with_name(ruta.stem + "_base.pdf"))
+    doc = pymupdf.open(base)
+    fuente = dict(fontname="helv", fontsize=12)
+
+    def pagina(lineas, x=70, y=90, salto=22):
+        page = doc.new_page(width=596, height=842)
+        for k, linea in enumerate(lineas):
+            page.insert_text((x, y + k * salto), linea, **fuente)
+        return page
+
+    pagina(["PERMISO DE RESIDENCIA  E12345678", "APELLIDOS / SURNAME: EJEMPLO PRUEBAS",
+            "NOMBRE / NAME: JUAN", "FECHA DE NACIMIENTO / DATE OF BIRTH: 01 01 1970",
+            "NACIONALIDAD / NATIONALITY: ESP", "IDESPE123456789Y1234567X<<<<<<",
+            "7001011M3001019ESP<<<<<<<<<<<0", "EJEMPLO<<PRUEBAS<<JUAN<<<<<<<<<"])
+    pagina(["INFORMACION VISITA", "DATOS GENERALES", "Num. documento: 12345678Z",
+            "Nombreyapellidos: PRUEBAS, JUAN EJEMPLO", "Nacionalidad: ESPANA",
+            "Hotario: ALBERTO FICTICIO NOTARIAL", "Localizacion: CALLE INVENTADA 12",
+            "08022 BARCELONA", "Fax 932111222", "Comentarios: (Ninguno)"])
+    pagina(["INFORMACION REGISTRAL", "Codigo Registro: 08123", "TITULARIDAD",
+            "OTRO TITULAR FICTICIO 87654321X", "CALLE FALSA 1 BARCELONA", "CARGAS PROPIAS",
+            "No hay cargas registradas"])
+    cheque = doc.new_page(width=596, height=842)
+    for k, linea in enumerate(["Banco Inventado, S.A.     Cheque Bancario", "Paguese por este cheque a:",
+                               "MARIA INVENTADA DE LA SIMULACION", "Euros: CIEN MIL EUROS",
+                               "Fecha: 16/09/2025", "Cuenta 00491234560000420027",
+                               "Entidad pagadora: Banco Inventado, S.A. Oficina central del banco",
+                               "Numero de cheque 1234567 para el pago de la compraventa"]):
+        # Texto girado 90º: la hoja se escaneó en horizontal.
+        cheque.insert_text((150 + k * 30, 700), linea, rotate=90, **fuente)
+    doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))
+    escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
+             paginas=set(range(doc.page_count - 4, doc.page_count)))
+    return ruta
+
 if __name__ == "__main__":
     import sys
     args = [a for a in sys.argv[1:] if not a.startswith("--")]

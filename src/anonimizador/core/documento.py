@@ -25,6 +25,8 @@ class Glifo:
     y0: float = 0.0  # caja vertical del carácter
     y1: float = 0.0
     ocr: bool = False  # leído por OCR de una imagen (no es texto digital)
+    giro: int = 0  # página leída girada (90/270): x0…base están en el sistema girado
+    caja: tuple[float, float, float, float] | None = None  # caja en la página sin girar
 
 
 @dataclass(slots=True)
@@ -40,9 +42,14 @@ class Tramo:
     y0: float = 0.0
     y1: float = 0.0
     ocr: bool = False
+    giro: int = 0
+    caja: tuple[float, float, float, float] | None = None
 
     @property
     def rect(self) -> pymupdf.Rect:
+        if self.caja is not None:  # texto girado: caja en la página original
+            x0, y0, x1, y1 = self.caja
+            return pymupdf.Rect(x0 - 1.5, y0 - 1.5, x1 + 1.5, y1 + 1.5)
         if self.ocr:
             # En una imagen se borran píxeles: caja del OCR con un pequeño margen
             # para no dejar restos de los trazos de las letras.
@@ -76,6 +83,7 @@ class TextoDocumento:
     num_paginas: int
     paginas_sin_texto: list[int] = field(default_factory=list)  # ni texto digital ni OCR legible
     paginas_ocr: list[int] = field(default_factory=list)  # leídas por OCR (numeradas desde 1)
+    giros: dict[int, int] = field(default_factory=dict)  # página (desde 0) leída girada → giro
     plegado: str = ""
 
     def __post_init__(self) -> None:
@@ -86,15 +94,16 @@ class TextoDocumento:
     # ------------------------------------------------------------------ carga
     @classmethod
     def desde_pdf(cls, doc: pymupdf.Document, ocr: bool = False, forzar_ocr: set[int] | None = None,
-                  progreso=None) -> "TextoDocumento":
+                  progreso=None, giros: dict[int, int] | None = None) -> "TextoDocumento":
         """`ocr`: leer por OCR las páginas sin texto digital. `forzar_ocr`: números de página
         (desde 0) que se leen siempre por OCR (verificación de un PDF ya anonimizado)."""
-        from .ocr import ocr_disponible, textpage_ocr
+        from .ocr import ocr_disponible
 
         partes: list[str] = []
         glifos: list[Glifo | None] = []
         sin_texto: list[int] = []
         con_ocr: list[int] = []
+        leidas_giradas: dict[int, int] = {}
         forzar_ocr = forzar_ocr or set()
         ocr = (ocr or bool(forzar_ocr)) and ocr_disponible()
 
@@ -105,8 +114,11 @@ class TextoDocumento:
         for num, page in enumerate(doc):
             lineas = lineas_de_pagina(page)
             if ocr and (num in forzar_ocr or sum(len(l) for l in lineas) < 20):
-                lineas = lineas_de_pagina(page, textpage_ocr(page))
+                lineas = lineas_ocr(page, (giros or {}).get(num))
                 con_ocr.append(num + 1)
+                giro = next((g.giro for l in lineas for _, g in l if g is not None and g.giro), 0)
+                if giro:
+                    leidas_giradas[num] = giro
             if sum(len(l) for l in lineas) < 20:
                 sin_texto.append(num + 1)
             if progreso:
@@ -127,7 +139,7 @@ class TextoDocumento:
                     glifos.append(g)
                 sep("\n")
             sep("\n")
-        return cls("".join(partes), glifos, doc.page_count, sin_texto, con_ocr)
+        return cls("".join(partes), glifos, doc.page_count, sin_texto, con_ocr, leidas_giradas)
 
     # --------------------------------------------------------------- búsqueda
     def buscar(self, termino: str) -> list[tuple[int, int]]:
@@ -151,12 +163,66 @@ class TextoDocumento:
                 ult.tam = max(ult.tam, g.tam)
                 ult.y0 = min(ult.y0, g.y0)
                 ult.y1 = max(ult.y1, g.y1)
+                if g.caja is not None and ult.caja is not None:
+                    ult.caja = (min(ult.caja[0], g.caja[0]), min(ult.caja[1], g.caja[1]),
+                                max(ult.caja[2], g.caja[2]), max(ult.caja[3], g.caja[3]))
             else:
-                res.append(Tramo(g.pagina, g.x0, g.x1, g.base, g.tam, g.negrita, g.y0, g.y1, g.ocr))
+                res.append(Tramo(g.pagina, g.x0, g.x1, g.base, g.tam, g.negrita, g.y0, g.y1, g.ocr,
+                                 g.giro, g.caja))
         return res
 
     def paginas(self, ini: int, fin: int) -> set[int]:
         return {g.pagina + 1 for g in self.glifos[ini:fin] if g is not None}
+
+
+def _texto_lineas(lineas) -> str:
+    return "\n".join("".join(c for c, _ in l) for l in lineas)
+
+
+def lineas_ocr(page: pymupdf.Page, giro: int | None = None) -> list[list[tuple[str, Glifo | None]]]:
+    """Lee la página por OCR. Si apenas salen palabras reales, prueba a leerla girada
+    (hojas escaneadas en horizontal, como cheques) y se queda con la mejor lectura.
+    `giro`: orientación ya conocida (al verificar el PDF resultante): no se vuelve a buscar."""
+    from .ocr import MIN_PALABRAS, MIN_PALABRAS_GIRADA, palabras_reconocibles, textpage_ocr
+
+    if giro:
+        return _lineas_ocr_girada(page, giro)
+    mejor = lineas_de_pagina(page, textpage_ocr(page))
+    puntos = palabras_reconocibles(_texto_lineas(mejor))
+    if puntos >= MIN_PALABRAS:
+        return mejor
+    for prueba in (90, 270):
+        lineas = _lineas_ocr_girada(page, prueba)
+        p = palabras_reconocibles(_texto_lineas(lineas))
+        if p >= MIN_PALABRAS_GIRADA and p > 2 * puntos:
+            return lineas  # ya se lee bien: no hace falta probar el otro sentido
+    return mejor
+
+
+def _lineas_ocr_girada(page: pymupdf.Page, giro: int) -> list[list[tuple[str, Glifo | None]]]:
+    """OCR de la página girada `giro` grados. Se "fotografía" la página girada, se lee la imagen
+    entera y cada carácter se devuelve a su sitio en la página original (donde hay que borrar);
+    para reconstruir las líneas se usan las coordenadas de la imagen girada, donde son horizontales."""
+    from .ocr import DPI, textpage_ocr
+
+    m = pymupdf.Matrix(DPI / 72, DPI / 72).prerotate(giro)
+    pix = page.get_pixmap(matrix=m, colorspace=pymupdf.csGRAY)
+    origen = (page.rect * m).top_left  # el píxel (0, 0) de la imagen girada
+    # La imagen girada se coloca en una página temporal del mismo tamaño en puntos y se lee
+    # como cualquier página escaneada.
+    # página temporal (puntos) → píxeles → sistema girado → página original
+    a_original = pymupdf.Matrix(DPI / 72, DPI / 72) * pymupdf.Matrix(1, 0, 0, 1, origen.x, origen.y) * ~m
+    with pymupdf.open() as tmp:
+        hoja = tmp.new_page(width=pix.width * 72 / DPI, height=pix.height * 72 / DPI)
+        hoja.insert_image(hoja.rect, pixmap=pix)
+        lineas = lineas_de_pagina(hoja, textpage_ocr(hoja))
+    for linea in lineas:
+        for _, g in linea:
+            if g is None:
+                continue
+            r = pymupdf.Rect(g.x0, g.y0, g.x1, g.y1) * a_original
+            g.pagina, g.ocr, g.giro, g.caja = page.number, True, giro, (r.x0, r.y0, r.x1, r.y1)
+    return lineas
 
 
 def lineas_de_pagina(page: pymupdf.Page, textpage: pymupdf.TextPage | None = None
@@ -170,7 +236,7 @@ def lineas_de_pagina(page: pymupdf.Page, textpage: pymupdf.TextPage | None = Non
         if bloque.get("type") != 0:
             continue
         for linea in bloque["lines"]:
-            if abs(linea["dir"][1]) > 0.1:  # texto rotado: fuera de alcance v1
+            if abs(linea["dir"][1]) > 0.1:  # texto rotado: fuera de alcance
                 continue
             for span in linea["spans"]:
                 tam = span["size"] or 10.0

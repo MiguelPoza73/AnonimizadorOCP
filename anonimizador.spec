@@ -21,6 +21,8 @@ a = Analysis(
         ("src/anonimizador/gui/tema.qss", "anonimizador/gui"),
         # Modelo de español del OCR (Tesseract va integrado en PyMuPDF).
         ("src/anonimizador/assets/tessdata/spa.traineddata", "anonimizador/assets/tessdata"),
+        # Vocabulario para reconocer si una página escaneada está girada.
+        ("src/anonimizador/assets/palabras_es.txt", "anonimizador/assets"),
     ],
     hiddenimports=["anonimizador.gui.ventana_principal"],
     excludes=EXCLUIR_QT + ["tkinter", "unittest", "pydoc", "PIL", "numpy"],

@@ -74,3 +74,60 @@ def test_sin_ocr_se_avisa_y_no_se_lee(escaneada):
     assert a.entidades == []
     assert a.texto.paginas_sin_texto == [1, 2, 3]
     assert any("sin OCR" in av for av in a.avisos)
+
+
+@pytest.fixture(scope="module")
+def anexos(tmp_path_factory):
+    from generar_fixtures import crear_anexos_escaneados
+    ruta = crear_anexos_escaneados(tmp_path_factory.mktemp("anexos") / "anexos.pdf")
+    a = analizar(ruta)
+    salida = anonimizar(a, ruta.with_name("anexos_anon.pdf"))
+    with pymupdf.open(salida.ruta_salida) as doc:
+        leido = TextoDocumento.desde_pdf(doc, forzar_ocr={p - 1 for p in a.texto.paginas_ocr}, giros=a.texto.giros)
+    return a, salida, leido
+
+
+def _texto_pagina(t: TextoDocumento, pagina: int) -> str:
+    """Texto plegado de una página (desde 1), sin espacios: se comparan datos sin espacios."""
+    return plegar("".join(c for c, g in zip(t.texto, t.glifos) if g is not None and g.pagina == pagina - 1))
+
+
+def _sin_espacios(t: str) -> str:
+    return plegar(t).replace(" ", "")
+
+
+def test_anexos_se_verifican(anexos):
+    a, salida, _ = anexos
+    assert a.texto.paginas_ocr == [4, 5, 6, 7]
+    assert salida.correcto, salida.pendientes
+
+
+def test_copia_de_documento_de_identidad_se_tapa_entera(anexos):
+    a, salida, leido = anexos
+    ent = next(e for e in a.entidades if e.pagina_completa is not None)
+    assert ent.pagina_completa == 3 and ent.etiqueta == "[COPIA DE DOCUMENTO DE IDENTIDAD]"
+    with pymupdf.open(salida.ruta_salida) as doc:
+        assert doc[3].get_images() == []  # la foto y el escaneo han desaparecido
+    assert _sin_espacios("COPIA DE DOCUMENTO DE IDENTIDAD") in _texto_pagina(leido, 4)
+
+
+def test_ficha_con_rotulos_mal_leidos(anexos):
+    _, _, leido = anexos
+    pagina = _texto_pagina(leido, 5)
+    for dato in ("12345678z", "pruebas", "ejemplo", "ficticio", "inventada", "932111222"):
+        assert dato not in pagina, dato
+    assert "partea" in pagina and "[notario]" in pagina  # nombre al revés = PARTE A; "Hotario:" = notario
+
+
+def test_bloque_de_titularidad(anexos):
+    _, _, leido = anexos
+    assert "otro titular" not in _texto_pagina(leido, 6)
+
+
+def test_cheque_girado(anexos):
+    a, _, leido = anexos
+    assert a.texto.giros == {6: 90}
+    pagina = _texto_pagina(leido, 7)
+    for dato in ("maria", "simulacion", "16/09/2025", "00491234560000420027"):
+        assert dato not in pagina, dato
+    assert "cienmileuros" in pagina  # el importe se conserva

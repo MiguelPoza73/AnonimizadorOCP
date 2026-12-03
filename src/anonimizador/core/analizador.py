@@ -86,6 +86,8 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
             "sociedades": det.detectar_sociedades, "contacto": det.detectar_contacto,
             "fechas": det.detectar_fechas,
         }
+    # Páginas leídas por OCR: copias de documentos de identidad, fichas «Rótulo: valor»…
+    hallazgos += det.detectar_ocr(texto)
     for i, (cat, funcion) in enumerate(otros.items()):
         if cat in categorias:
             hallazgos += funcion(texto)
@@ -134,7 +136,10 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
         ent = grupos.get(clave)
         if ent is None:
             valor = h.valor or " ".join(texto.texto[h.ini:h.fin].split())
-            ent = grupos[clave] = Entidad(h.categoria, valor, h.etiqueta, variantes=list(h.variantes))
+            ent = grupos[clave] = Entidad(h.categoria, valor, h.etiqueta, variantes=list(h.variantes),
+                                          pagina_completa=h.pagina_completa, propagar=h.propagar)
+        elif h.propagar:
+            ent.propagar = True
         elif "{n}" in ent.etiqueta and "{n}" not in h.etiqueta:
             ent.etiqueta = h.etiqueta
         ent.ocurrencias.append((h.ini, h.fin))
@@ -154,13 +159,17 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
     # 3) Propagación: cada valor se busca en todo el documento.
     _quitar_variantes_compartidas(entidades)
     for ent in entidades:
-        if ent.categoria == "registro" and re.fullmatch(r"[\d.]+", ent.valor):
+        if (ent.categoria == "registro" and re.fullmatch(r"[\d.]+", ent.valor)) or ent.pagina_completa is not None \
+                or not ent.propagar:
             continue  # números cortos (tomo, folio…) solo donde se detectaron
         terminos = [ent.valor] + ent.variantes
         for t in terminos:
             if len(plegar(t).strip()) < 4:
                 continue
             ent.ocurrencias += texto.buscar(t)
+    # En las páginas OCR, los nombres conocidos también sueltos y con errores de lectura.
+    det.propagar_nombres_ocr(texto, entidades)
+    for ent in entidades:
         # Quitar las contenidas en otra mayor ("GÓMEZ RUIZ" dentro de "PEDRO GÓMEZ RUIZ").
         occ = sorted(set(ent.ocurrencias), key=lambda o: (o[0], -o[1]))
         ent.ocurrencias = []

@@ -151,6 +151,23 @@ entran en el mismo flujo que las digitales: se detectan los datos con las mismas
 páginas (un nombre del texto digital se busca también en los anexos escaneados). Las páginas con texto
 digital se leen exactamente igual con el OCR activado o desactivado, y hay una prueba que lo garantiza.
 
+Las páginas escaneadas suelen ser anexos (copias de documentos de identidad, notas registrales,
+certificaciones catastrales, consultas, cheques) y el OCR comete errores, así que tienen reglas propias
+(`core/detectores/ocr_paginas.py`):
+
+| Situación | Qué se hace |
+|---|---|
+| Copia de DNI, NIE, permiso de residencia o pasaporte (zona `<<<` o rótulos como *PERMISO DE RESIDENCIA*, *PASSPORT*) | Se tapa la página entera, foto incluida: `[COPIA DE DOCUMENTO DE IDENTIDAD]` |
+| Fichas *Rótulo: valor* (`Titular:`, `Documento:`, `Notario:`, `Localización:`, `Fdo:`…) | Se reconoce el rótulo aunque el OCR lo lea mal ("Hotárió" = Notario) y se tapa el valor |
+| Bloques de titularidad del Catastro o del Registro | Se tapan las líneas que siguen a *Titularidad* hasta la siguiente sección |
+| Nombres ya conocidos escritos de otra forma ("FROLOV Vitaly", "KARDO, HEDATI") | Se busca cada nombre y apellido por separado, en cualquier orden y con uno o dos caracteres mal leídos |
+| Hojas escaneadas en horizontal (cheques) | Si al derecho apenas salen palabras reales, se lee la página girada y la etiqueta se escribe en la dirección del texto |
+| Números de cuenta mal leídos | Cualquier secuencia de 10 cifras o más se tapa |
+
+Lo leído por OCR solo se busca en el resto del documento si es un nombre bien formado; lo demás se tapa
+únicamente donde aparece, para no arrastrar errores de lectura. Al verificar, las páginas escaneadas se
+vuelven a leer y, si aparece un dato marcado que la primera lectura no vio, se borra en una segunda pasada.
+
 ### 2. Detección
 
 Cada tipo de dato tiene su detector en `core/detectores/`. Aprovechan que el lenguaje notarial es muy

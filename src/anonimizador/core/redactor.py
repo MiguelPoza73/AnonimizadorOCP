@@ -9,7 +9,7 @@ import pymupdf
 
 from .analizador import Analisis, abrir_pdf
 from .documento import Tramo, lineas_de_pagina
-from .verificador import verificar
+from .verificador import verificar_detalle
 
 _ANCHO_COURIER = 0.6  # ancho de cada carácter de Courier en unidades de tamaño de fuente
 _TAM_MIN = 4.5
@@ -41,7 +41,11 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
 
     # Etiqueta a escribir por página: (tramo, etiqueta)
     por_pagina: dict[int, list[tuple[Tramo, str | None]]] = defaultdict(list)
+    completas: dict[int, str] = {}  # página (desde 0) que se tapa entera → etiqueta
     for ini, fin, ent in ocurrencias:
+        if ent.pagina_completa is not None:
+            completas[ent.pagina_completa] = ent.etiqueta
+            continue
         tramos = texto.tramos(ini, fin)
         if not tramos:
             continue
@@ -54,36 +58,78 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
 
     avisos = list(analisis.avisos)
     with abrir_pdf(analisis.ruta) as doc:
-        total = max(1, len(por_pagina))
-        for i, (num, elementos) in enumerate(sorted(por_pagina.items())):
-            page = doc[num]
-            rects = [t.rect for t, _ in elementos]
-            antes = _glifos_fuera(page, rects)
-            for r in rects:
-                page.add_redact_annot(r, fill=(1, 1, 1))
-            # Página escaneada: el dato está en la imagen y se borran sus píxeles.
-            escaneada = any(t.ocr for t, _ in elementos)
-            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS if escaneada
-                                  else pymupdf.PDF_REDACT_IMAGE_NONE,
-                                  graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
-                                  text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-            if _glifos_fuera(page, rects) != antes:
-                avisos.append(f"Página {num + 1}: parte del texto no anonimizado se ha desplazado "
-                              "al reescribir la página. Revísala visualmente.")
-            for tramo, etiqueta in elementos:
-                if etiqueta:
-                    _escribir_etiqueta(page, tramo, etiqueta)
-            if progreso:
-                progreso(int(80 * (i + 1) / total))
-
+        _redactar(doc, por_pagina, completas, avisos, progreso)
         _limpiar(doc)
         ruta_salida.parent.mkdir(parents=True, exist_ok=True)
         doc.save(ruta_salida, garbage=4, deflate=True, clean=True)
 
-    pendientes = verificar(ruta_salida, analisis)
+    pendientes, entidades, salida = verificar_detalle(ruta_salida, analisis)
+    # Segunda pasada en las páginas escaneadas: el OCR no siempre lee igual la misma imagen y,
+    # al releer el resultado, puede aparecer un dato marcado que en la primera lectura no se vio
+    # (p. ej. una línea de cuenta en la segunda copia de un cheque). Se borra ahí también.
+    for _ in range(2):
+        if not entidades or not texto.paginas_ocr:
+            break
+        extra: dict[int, list[tuple[Tramo, str | None]]] = defaultdict(list)
+        for ent in entidades:
+            for a, b in salida.buscar(ent.valor):
+                tramos = [t for t in salida.tramos(a, b) if t.ocr]
+                for k, t in enumerate(tramos):
+                    extra[t.pagina].append((t, ent.etiqueta if k == 0 else None))
+        if not extra:
+            break
+        temporal = ruta_salida.with_name(ruta_salida.stem + ".tmp.pdf")
+        with pymupdf.open(ruta_salida) as doc:
+            _redactar(doc, extra, {}, [], None)
+            doc.save(temporal, garbage=4, deflate=True, clean=True)
+        temporal.replace(ruta_salida)
+        pendientes, entidades, salida = verificar_detalle(ruta_salida, analisis)
     if progreso:
         progreso(100)
     return Resultado(ruta_salida, len(ocurrencias), pendientes, avisos)
+
+
+def _redactar(doc: pymupdf.Document, por_pagina: dict[int, list[tuple[Tramo, str | None]]],
+              completas: dict[int, str], avisos: list[str], progreso) -> None:
+    for num, etiqueta in completas.items():
+        _tapar_pagina(doc[num], etiqueta)
+    total = max(1, len(por_pagina))
+    for i, (num, elementos) in enumerate(sorted(por_pagina.items())):
+        if num in completas:
+            continue
+        page = doc[num]
+        rects = [t.rect for t, _ in elementos]
+        antes = _glifos_fuera(page, rects)
+        for r in rects:
+            page.add_redact_annot(r, fill=(1, 1, 1))
+        # Página escaneada: el dato está en la imagen y se borran sus píxeles.
+        escaneada = any(t.ocr for t, _ in elementos)
+        page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS if escaneada
+                              else pymupdf.PDF_REDACT_IMAGE_NONE,
+                              graphics=pymupdf.PDF_REDACT_LINE_ART_NONE,
+                              text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+        if _glifos_fuera(page, rects) != antes:
+            avisos.append(f"Página {num + 1}: parte del texto no anonimizado se ha desplazado "
+                          "al reescribir la página. Revísala visualmente.")
+        for tramo, etiqueta in elementos:
+            if etiqueta:
+                _escribir_etiqueta(page, tramo, etiqueta)
+        if progreso:
+            progreso(int(80 * (i + 1) / total))
+
+
+def _tapar_pagina(page: pymupdf.Page, etiqueta: str) -> None:
+    """Copia de un documento de identidad: se elimina todo el contenido de la página
+    (imágenes, texto y dibujos) y queda solo la etiqueta en el centro."""
+    page.add_redact_annot(page.rect, fill=(1, 1, 1))
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_REMOVE,
+                          graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
+                          text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+    r = page.rect
+    caja = pymupdf.Rect(r.x0 + 60, r.height / 2 - 40, r.x1 - 60, r.height / 2 + 40)
+    page.draw_rect(caja, color=(0.6, 0.6, 0.6), width=0.8)
+    page.insert_textbox(caja + (0, 28, 0, 0), etiqueta, fontname="Courier-Bold", fontsize=14,
+                        align=pymupdf.TEXT_ALIGN_CENTER, color=(0, 0, 0))
 
 
 def _glifos_fuera(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> Counter:
@@ -101,6 +147,9 @@ def _glifos_fuera(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> Counter:
 
 
 def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
+    if tramo.caja is not None and tramo.giro % 180:
+        _escribir_etiqueta_girada(page, tramo, etiqueta)
+        return
     ancho_disp = max(tramo.ancho, 1.0)
     # Huecos muy cortos (folio "90", inscripción "2ª"): etiqueta compacta legible.
     for candidata in (etiqueta, "[*]", "*"):
@@ -117,6 +166,26 @@ def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
     y = tramo.base - (tramo.tam - tam) * 0.35
     page.insert_text((x, y), etiqueta, fontname="Courier-Bold" if tramo.negrita else "Courier",
                      fontsize=tam, color=(0, 0, 0))
+
+
+def _escribir_etiqueta_girada(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
+    """Página escaneada en horizontal (cheques): la etiqueta sigue la dirección del texto,
+    de abajo arriba (giro 90) o de arriba abajo (giro 270), centrada en el hueco."""
+    r = tramo.rect
+    largo = r.height  # el texto corre en vertical en la página original
+    for candidata in (etiqueta, "[*]", "*"):
+        tam = min(tramo.tam, largo / (_ANCHO_COURIER * len(candidata)))
+        if tam >= min(6.5, tramo.tam) or candidata == "*":
+            break
+    tam = max(tam, _TAM_MIN)
+    largo_txt = _ANCHO_COURIER * tam * len(candidata)
+    margen = max(0.0, (largo - largo_txt) / 2)
+    centro_x = (r.x0 + r.x1) / 2
+    if tramo.giro == 90:  # de abajo arriba: la línea base queda a la derecha de las letras
+        punto = (centro_x + tam * 0.35, r.y1 - margen)
+    else:  # 270: de arriba abajo
+        punto = (centro_x - tam * 0.35, r.y0 + margen)
+    page.insert_text(punto, candidata, fontname="Courier", fontsize=tam, rotate=tramo.giro, color=(0, 0, 0))
 
 
 def _limpiar(doc: pymupdf.Document) -> None:

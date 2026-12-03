@@ -70,7 +70,10 @@ _NO_PERSONA = {"banco", "caja", "caixa", "sociedad", "mercantil", "entidad", "co
                "administracion", "junta", "registro", "notario", "notaria", "ayuntamiento", "estado",
                "comunidad", "fundacion", "asociacion", "grupo", "credito", "financiera", "seguros",
                "unico", "unica", "solidario", "solidaria", "mancomunado", "mancomunada", "delegado",
-               "delegada", "legal", "general", "administrador", "administradora", "apoderado", "apoderada"}
+               "delegada", "legal", "general", "administrador", "administradora", "apoderado", "apoderada",
+               # Cargos públicos: "Secretario Autonómico de Industria"
+               "autonomico", "autonomica", "industria", "comercio", "consumo", "economia", "hacienda",
+               "justicia", "estado", "ministerio", "direccion", "gobierno", "tecnico", "tecnica"}
 _RE_FORMA_DETRAS = re.compile(r"\s*,?\s*(?:S\.?\s?[LA]\b|S\.\s?[LA]\.|SOCIEDAD|Sociedad)")
 _RE_Y = re.compile(r"\s+(?:y|e|i|Y|E|I)\s+")
 _CONECTORES = {"de", "del", "la", "las", "los", "y", "i", "e"}
