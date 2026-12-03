@@ -44,6 +44,10 @@ No hay que instalar nada: es un único archivo ejecutable que ya incluye todo lo
 2. Clic derecho sobre él → **Extraer todo…** → **Extraer**.
 3. Haz doble clic en **`AnonimizadorEscrituras.exe`**.
 
+![Descarga desde la página de la versión en GitHub: se descarga el .zip, se abre desde la carpeta de descargas, se pulsa dos veces sobre el programa, se acepta el aviso de Windows (Más información, Ejecutar de todas formas) y se abre el Anonimizador.](docs/assets/demo_0_descargar.gif)
+
+<sub>La primera vez Windows muestra el aviso azul "Windows protegió su PC": pulsa *Más información* → *Ejecutar de todas formas*.</sub>
+
 Las novedades de cada versión están en [Releases](https://github.com/MiguelPoza73/AnonimizadorOCP/releases).
 
 > **Si el navegador o Windows bloquean el programa.** El ejecutable no tiene firma digital y aún lo han
