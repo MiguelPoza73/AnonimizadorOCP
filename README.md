@@ -1,9 +1,11 @@
 # Anonimizador de Escrituras Notariales
 
-Aplicación de escritorio para Windows que recibe una **escritura notarial** o una **hoja de cotejo** en PDF y
-devuelve **el mismo PDF anonimizado**. Los datos sensibles se **eliminan realmente del archivo** (no se tapan
-con un recuadro) y en su lugar aparece una etiqueta. Todo el proceso se hace en el propio equipo: la
-aplicación no se conecta a internet.
+Aplicación de escritorio para Windows que recibe **uno o varios documentos** en PDF (escrituras notariales,
+hojas de cotejo) y devuelve **los mismos PDF anonimizados**. Los datos sensibles se **eliminan realmente del
+archivo** (no se tapan con un recuadro) y en su lugar aparece una etiqueta. Si se cargan varios documentos de
+una misma operación, el programa **relaciona los datos entre ellos**: la misma persona, sociedad, documento
+de identidad o dirección lleva **la misma etiqueta en todos los documentos**. Todo el proceso se hace en el
+propio equipo: la aplicación no se conecta a internet.
 
 ![Cada dato del texto se resalta y se sustituye por su etiqueta: el notario por [NOTARIO 1], las personas por [PERSONA 1] y [PERSONA 2], el DNI, el domicilio, la fecha, la referencia catastral y la cuenta por sus etiquetas. El importe se conserva.](docs/assets/como_funciona.gif)
 
@@ -33,7 +35,10 @@ pequeño del PDF (una casilla de la hoja de cotejo, un folio), se escribe una ab
 los importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
 
 El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
-menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `[PERSONA 1]`).
+menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `[PERSONA 1]`). Con varios
+documentos, la etiqueta también es la misma en todos ellos aunque el dato esté escrito de otra forma: si
+"Juan Benito Gutiérrez" es `[PERSONA 1]` en la escritura, "BENITO GUTIERREZ, JUAN" también es `[PERSONA 1]`
+en la hoja de cotejo. Ver [Varios documentos de la misma operación](#varios-documentos-de-la-misma-operación-expediente).
 
 ## Uso
 
@@ -75,28 +80,31 @@ La aplicación tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
 
 ```mermaid
 flowchart TD
-    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar el PDF"] --> B["Análisis automático"]
+    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar<br/>uno o varios PDF"] --> B["Análisis automático<br/>(y relación de datos entre documentos)"]
     B --> C["<b>2 · Revisar</b><br/>tabla con todo lo detectado"]
     C -->|"desmarcar, editar etiqueta,<br/>añadir término"| C
-    C -->|"Generar PDF anonimizado"| D["Borrado de los datos<br/>y verificación del PDF"]
+    C -->|"Generar PDF anonimizado(s)"| D["Borrado de los datos<br/>y verificación de cada PDF"]
     D --> E{"¿Queda algún dato?"}
-    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>documento anonimizado correctamente"]
+    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>documentos anonimizados correctamente"]
     E -->|Sí| G["<b>3 · Guardar</b> (rojo)<br/>lista de datos pendientes"]
     F --> H["Tabla de consulta:<br/>qué hay detrás de cada etiqueta"]
     G --> H
     H -->|"Volver a revisar<br/>(no crea nada)"| C
     H -->|"Guardar tabla (Excel)"| I["archivo .csv aparte"]
-    H -->|"Anonimizar otro documento"| A
+    H -->|"Anonimizar otros documentos"| A
 ```
 
-1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF (o varios) a la
-   ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo. Con *Leer páginas
+1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra **uno o varios
+   PDF** a la ventana o pulsa *Seleccionar PDF…* (admite selección múltiple). Sirve para escrituras y para
+   hojas de cotejo. Si cargas varios documentos de la misma operación, se anonimizan juntos y se relacionan
+   sus datos. Con *Leer páginas
    escaneadas (OCR)* marcado, las páginas que son imágenes también se leen y se anonimizan.
 
    ![Pantalla Cargar: se marcan las categorías de datos y se arrastra la escritura de demostración a la ventana; el programa la analiza.](docs/assets/demo_1_cargar.gif)
 
 2. **Revisar.** La tabla muestra cada dato detectado: categoría, texto original, etiqueta que lo sustituirá,
-   cuántas veces aparece y en qué páginas. Nada se ha borrado todavía.
+   cuántas veces aparece y en qué páginas (con varios documentos, también en cuáles: `E1 · HC1`). Nada se
+   ha borrado todavía.
    - Quita la marca de lo que **no** deba ocultarse.
    - Doble clic en *Se sustituye por* para cambiar la etiqueta.
    - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
@@ -104,11 +112,13 @@ flowchart TD
    ![Pantalla Revisar: se recorre la tabla de datos detectados, se desmarcan algunos y se filtra por categoría.](docs/assets/demo_2_revisar.gif)
 
 3. **Generar.** Pulsa *Generar PDF anonimizado* y elige dónde guardarlo (por defecto,
-   `<nombre>_anonimizado.pdf`). El original nunca se modifica.
-4. **Verificación.** La aplicación vuelve a leer el PDF generado. En verde, ningún dato marcado queda en el
+   `<nombre>_anonimizado.pdf`). Con varios documentos se elige una carpeta y se crea un
+   `<nombre>_anonimizado.pdf` por cada uno. Los originales nunca se modifican.
+4. **Verificación.** La aplicación vuelve a leer cada PDF generado. En verde, ningún dato marcado queda en el
    archivo; en rojo, muestra los que siguen presentes: no lo compartas sin revisarlo.
 5. **Tabla de consulta.** La pantalla final muestra qué dato real hay detrás de cada etiqueta (quién es
-   `[PERSONA 1]`, qué es `[CP 2]` o `[*3]`…). Es solo informativa: el PDF anonimizado es irreversible.
+   `[PERSONA 1]`, qué es `[CP 2]` o `[*3]`…). Con varios documentos es una sola tabla para todos. Es solo
+   informativa: el PDF anonimizado es irreversible.
    - *Volver a revisar* te devuelve a la tabla del paso 2 **sin crear nada**. Solo si cambias algo y pulsas
      otra vez *Generar PDF anonimizado* se crea un PDF nuevo.
    - *Guardar tabla (Excel)…* la guarda en un `.csv` aparte.
