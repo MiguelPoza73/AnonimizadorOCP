@@ -108,6 +108,22 @@ class Expediente:
         return [a.ruta.name for a in self.documentos]
 
     @property
+    def codigos(self) -> list[str]:
+        """Código corto de cada documento: E1, E2… las escrituras y HC1, HC2… las hojas de cotejo."""
+        cuenta: Counter[str] = Counter()
+        codigos = []
+        for a in self.documentos:
+            tipo = "HC" if a.formulario else "E"
+            cuenta[tipo] += 1
+            codigos.append(f"{tipo}{cuenta[tipo]}")
+        return codigos
+
+    @property
+    def leyenda(self) -> str:
+        """"E1 = escritura.pdf · HC1 = hoja.pdf"."""
+        return " · ".join(f"{c} = {n}" for c, n in zip(self.codigos, self.nombres))
+
+    @property
     def num_paginas(self) -> int:
         return sum(a.num_paginas for a in self.documentos)
 
@@ -115,16 +131,22 @@ class Expediente:
     def avisos(self) -> list[str]:
         if len(self.documentos) == 1:
             return list(self.documentos[0].avisos)
-        return [f"{a.ruta.name}: {av}" for a in self.documentos for av in a.avisos]
+        return [f"{c} ({a.ruta.name}): {av}" for c, a in zip(self.codigos, self.documentos) for av in a.avisos]
+
+    def en_documentos(self, grupo: Grupo) -> str:
+        """Documentos donde aparece el dato: "E1 · HC1"."""
+        codigos = self.codigos
+        return " · ".join(codigos[d] for d in grupo.documentos())
 
     def paginas(self, grupo: Grupo) -> str:
-        """"1-3" con un documento; "escritura.pdf: 1-3 · hoja.pdf: 1" con varios."""
+        """"1-3" con un documento; "E1: 1-3 · HC1: 1" con varios (códigos de `codigos`)."""
+        codigos = self.codigos
         partes = []
         for d in grupo.documentos():
             a = self.documentos[d]
             pags = sorted({p for i, e in grupo.miembros if i == d for x, y in e.ocurrencias
                            for p in a.texto.paginas(x, y)})
-            partes.append(rango_paginas(pags) if len(self.documentos) == 1 else f"{a.ruta.name}: {rango_paginas(pags)}")
+            partes.append(rango_paginas(pags) if len(self.documentos) == 1 else f"{codigos[d]}: {rango_paginas(pags)}")
         return " · ".join(partes)
 
     # ------------------------------------------------------------- acciones
@@ -458,10 +480,12 @@ class FilaExpediente:
     veces: int
     paginas: str
     abreviatura: str = ""
+    documentos: str = ""
 
 
 def correspondencias_expediente(exp: Expediente) -> list[FilaExpediente]:
-    return [FilaExpediente(g.etiqueta, g.nombre_categoria, g.valor, g.veces, exp.paginas(g), g.abreviatura)
+    return [FilaExpediente(g.etiqueta, g.nombre_categoria, g.valor, g.veces, exp.paginas(g), g.abreviatura,
+                           exp.en_documentos(g))
             for g in exp.grupos if g.activa and g.veces]
 
 
@@ -471,8 +495,9 @@ def exportar_csv_expediente(exp: Expediente, ruta: str | Path) -> Path:
     with ruta.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow([f"CONFIDENCIAL - Datos ocultados en el expediente: {', '.join(exp.nombres)}"])
-        w.writerow(["Etiqueta", "Categoría", "Texto original", "Veces", "Documentos y páginas",
+        w.writerow([f"Documentos: {exp.leyenda}"])
+        w.writerow(["Etiqueta", "Categoría", "Texto original", "Veces", "Documentos", "Páginas",
                     "Abreviatura en el PDF"])
         for c in correspondencias_expediente(exp):
-            w.writerow([c.etiqueta, c.categoria, c.original, c.veces, c.paginas, c.abreviatura])
+            w.writerow([c.etiqueta, c.categoria, c.original, c.veces, c.documentos, c.paginas, c.abreviatura])
     return ruta

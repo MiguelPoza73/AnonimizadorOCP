@@ -133,9 +133,11 @@ arrástralos todos a la vez**. Se anonimizan juntos y el mismo dato lleva la mis
 si Juan Benito Gutiérrez es `[PERSONA 1]` en la escritura, también es `[PERSONA 1]` en la hoja de cotejo,
 aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repiten en todo el expediente.
 
-- **Revisar.** La tabla es una sola para todo el expediente. La columna *Documentos y páginas* indica dónde
-  aparece cada dato (`escritura.pdf: 1-3 · hoja.pdf: 1`) y el resumen indica cuántos datos aparecen en
-  varios documentos.
+- **Códigos de documento.** Cada documento recibe un código corto: `E1`, `E2`… las escrituras y `HC1`,
+  `HC2`… las hojas de cotejo. Encima de la tabla se muestra a qué archivo corresponde cada código.
+- **Revisar.** La tabla es una sola para todo el expediente. La columna *Documentos* indica en cuáles
+  aparece cada dato (`E1 · HC1`, en negrita si está en más de uno) y *Páginas*, dónde (`E1: 1-3 · HC1: 1`).
+  El filtro *En varios documentos* muestra solo los datos repetidos entre documentos.
 - **Posibles coincidencias.** Cuando dos datos se parecen pero no es seguro que sean el mismo (un nombre
   incompleto, o una letra mal leída por el OCR), aparecen arriba de la tabla con dos botones:
   *Es el mismo* (pasan a compartir etiqueta) o *Son distintos* (se mantienen separados). El programa nunca

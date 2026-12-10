@@ -131,4 +131,13 @@ def test_generar_expediente(exp, tmp_path):
         if e.abreviatura:
             assert abreviaturas.setdefault(e.etiqueta, e.abreviatura) == e.abreviatura
     csv = exportar_csv_expediente(exp, tmp_path / "exp.csv").read_text(encoding="utf-8-sig")
-    assert "Documentos y páginas" in csv and "escritura.pdf" in csv and "hoja_cotejo.pdf" in csv
+    assert "Documentos;Páginas" in csv and "E1 · HC1" in csv and "E1 = escritura.pdf" in csv and "escritura.pdf" in csv and "hoja_cotejo.pdf" in csv
+
+
+def test_codigos_cortos_de_documento(rutas, exp):
+    """E1, E2… las escrituras y HC1, HC2… las hojas de cotejo; la columna usa los códigos."""
+    assert exp.codigos == ["E1", "HC1"]
+    assert exp.leyenda == f"E1 = {rutas[0].name} · HC1 = {rutas[1].name}"
+    juan = _grupo(exp, "JUAN EJEMPLO PRUEBAS")
+    assert re.fullmatch(r"E1: [\d, -]+ · HC1: [\d, -]+", exp.paginas(juan)), exp.paginas(juan)
+    assert analizar_expediente([rutas[1], rutas[0], rutas[1]]).codigos == ["HC1", "E1", "HC2"]

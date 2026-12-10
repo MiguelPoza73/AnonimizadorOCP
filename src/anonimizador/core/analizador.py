@@ -21,6 +21,7 @@ class Analisis:
     texto: TextoDocumento
     entidades: list[Entidad]
     avisos: list[str] = field(default_factory=list)
+    formulario: bool = False  # hoja de cotejo u otro formulario
 
     @property
     def num_paginas(self) -> int:
@@ -132,7 +133,7 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
                           "OCR: no se anonimizan. Revísalas manualmente.")
     if len(texto.texto.strip()) < 50:
         avisos.append("El PDF no contiene texto digital. Esta versión solo trata escrituras digitales.")
-    return Analisis(ruta, texto, entidades, avisos)
+    return Analisis(ruta, texto, entidades, avisos, formulario)
 
 
 def _lista(paginas: list[int]) -> str:

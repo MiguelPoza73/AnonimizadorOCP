@@ -32,6 +32,9 @@ COLORES = {
 }
 
 
+_VARIOS = "__varios__"  # filtro: datos que aparecen en más de un documento
+
+
 class VentanaPrincipal(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -182,7 +185,7 @@ class VentanaPrincipal(QMainWindow):
         info.addWidget(self.lbl_resumen)
         cab.addLayout(info, 1)
         self.filtro_cat = QComboBox()
-        self.filtro_cat.setFixedWidth(165)
+        self.filtro_cat.setFixedWidth(190)
         self.filtro_cat.currentIndexChanged.connect(self._filtrar)
         self.filtro_txt = QLineEdit()
         self.filtro_txt.setPlaceholderText("Buscar en la tabla…")
@@ -227,9 +230,9 @@ class VentanaPrincipal(QMainWindow):
         ayuda.setWordWrap(True)
         tarjeta.capa.addWidget(ayuda)
 
-        self.tabla = QTableWidget(0, 6)
+        self.tabla = QTableWidget(0, 7)
         self.tabla.setHorizontalHeaderLabels(["", "Categoría", "Texto original", "Se sustituye por",
-                                              "Veces", "Páginas"])
+                                              "Veces", "Documentos", "Páginas"])
         self.tabla.verticalHeader().hide()
         self.tabla.setAlternatingRowColors(True)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -244,6 +247,7 @@ class VentanaPrincipal(QMainWindow):
         h.setSectionResizeMode(3, QHeaderView.Stretch)
         h.setSectionResizeMode(4, QHeaderView.ResizeToContents)
         h.setSectionResizeMode(5, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(6, QHeaderView.ResizeToContents)
         self.tabla.itemChanged.connect(self._item_cambiado)
         tarjeta.capa.addWidget(self.tabla, 1)
         c.addWidget(tarjeta, 1)
@@ -323,10 +327,10 @@ class VentanaPrincipal(QMainWindow):
         cab.addWidget(self.res_filtro, 0, Qt.AlignBottom)
         corr.capa.addLayout(cab)
 
-        self.tabla_corr = QTableWidget(0, 6)
-        self.tabla_corr.setHorizontalHeaderLabels(["Etiqueta", "Texto original", "Categoría", "Veces", "Páginas",
-                                                   "En el PDF"])
-        self.tabla_corr.horizontalHeaderItem(5).setToolTip(
+        self.tabla_corr = QTableWidget(0, 7)
+        self.tabla_corr.setHorizontalHeaderLabels(["Etiqueta", "Texto original", "Categoría", "Veces", "Documentos",
+                                                   "Páginas", "En el PDF"])
+        self.tabla_corr.horizontalHeaderItem(6).setToolTip(
             "Abreviatura escrita en el PDF donde la etiqueta no cabía en el hueco ([*1], [*2]…)")
         self.tabla_corr.verticalHeader().hide()
         self.tabla_corr.setAlternatingRowColors(True)
@@ -337,7 +341,7 @@ class VentanaPrincipal(QMainWindow):
         h = self.tabla_corr.horizontalHeader()
         h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         h.setSectionResizeMode(1, QHeaderView.Stretch)
-        for col in (2, 3, 4, 5):
+        for col in (2, 3, 4, 5, 6):
             h.setSectionResizeMode(col, QHeaderView.ResizeToContents)
         corr.capa.addWidget(self.tabla_corr, 1)
         c.addWidget(corr, 1)
@@ -411,7 +415,7 @@ class VentanaPrincipal(QMainWindow):
         self.zona.ocupado(False)
         self.exp = exp
         if self._varios:
-            self.lbl_archivo.setText(f"Expediente de {len(exp.documentos)} documentos: " + ", ".join(exp.nombres))
+            self.lbl_archivo.setText(f"Expediente de {len(exp.documentos)} documentos\n" + exp.leyenda)
         else:
             self.lbl_archivo.setText(exp.nombres[0])
         self.lbl_archivo.setWordWrap(True)
@@ -421,30 +425,30 @@ class VentanaPrincipal(QMainWindow):
             self.lbl_avisos.show()
         else:
             self.lbl_avisos.hide()
-        self.tabla.horizontalHeaderItem(5).setText("Documentos y páginas" if self._varios else "Páginas")
-        self._ancho_documentos(self.tabla, 5)
         self._rellenar_filtro()
         self.filtro_txt.clear()
         self._rellenar_sugerencias()
         self._rellenar_tabla()
+        self.tabla.setColumnHidden(5, not self._varios)
+        self._ancho_documentos(self.tabla, 6)
         self._ir(1)
 
     def _ancho_documentos(self, tabla: QTableWidget, col: int) -> None:
-        """Con varios documentos la columna de documentos y páginas tiene ancho fijo (el texto
-        completo, en la descripción emergente); con uno, se ajusta a su contenido."""
+        """La columna de páginas se ajusta a su contenido con un máximo (el texto
+        completo, en la descripción emergente) y se puede ensanchar a mano."""
         h = tabla.horizontalHeader()
-        if self._varios:
-            h.setSectionResizeMode(col, QHeaderView.Interactive)
-            tabla.setColumnWidth(col, 300)
-            tabla.setTextElideMode(Qt.ElideRight)
-        else:
-            h.setSectionResizeMode(col, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(col, QHeaderView.Interactive)
+        tabla.setTextElideMode(Qt.ElideRight)
+        tabla.resizeColumnToContents(col)
+        tabla.setColumnWidth(col, min(max(tabla.columnWidth(col), 110), 260))
 
     def _rellenar_filtro(self) -> None:
         self.filtro_cat.blockSignals(True)
         actual = self.filtro_cat.currentData()
         self.filtro_cat.clear()
         self.filtro_cat.addItem("Todas las categorías", None)
+        if self._varios:
+            self.filtro_cat.addItem("En varios documentos", _VARIOS)
         for clave in dict.fromkeys(g.categoria for g in self.exp.grupos):
             self.filtro_cat.addItem(CATEGORIAS[clave][0], clave)
         if actual is not None and self.filtro_cat.findData(actual) >= 0:
@@ -482,7 +486,7 @@ class VentanaPrincipal(QMainWindow):
             self.lista_sug.addWidget(fila)
 
     def _docs(self, grupo) -> str:
-        return ", ".join(self.exp.nombres[d] for d in grupo.documentos())
+        return ", ".join(self.exp.codigos[d] for d in grupo.documentos())
 
     def _resolver_sugerencia(self, sug: Sugerencia, mismo: bool) -> None:
         if mismo:
@@ -514,11 +518,16 @@ class VentanaPrincipal(QMainWindow):
             sustituto.setToolTip("Doble clic para editar")
             veces = QTableWidgetItem(str(g.veces))
             veces.setTextAlignment(Qt.AlignCenter)
+            docs = QTableWidgetItem(exp.en_documentos(g))
+            if len(g.documentos()) > 1:
+                f = docs.font()
+                f.setBold(True)
+                docs.setFont(f)
             pags = QTableWidgetItem(exp.paginas(g))
             pags.setToolTip(exp.paginas(g))
-            for it in (cat, original, veces, pags):
+            for it in (cat, original, veces, docs, pags):
                 it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            for col, it in enumerate((marca, cat, original, sustituto, veces, pags)):
+            for col, it in enumerate((marca, cat, original, sustituto, veces, docs, pags)):
                 self.tabla.setItem(fila, col, it)
             if not g.activa:
                 self._tachar(fila, True)
@@ -527,7 +536,7 @@ class VentanaPrincipal(QMainWindow):
         self._filtrar()
 
     def _tachar(self, fila: int, tachar: bool) -> None:
-        for col in range(1, 6):
+        for col in range(1, 7):
             celda = self.tabla.item(fila, col)
             if celda:
                 f = celda.font()
@@ -571,7 +580,7 @@ class VentanaPrincipal(QMainWindow):
         cat = self.filtro_cat.currentData()
         txt = self.filtro_txt.text().strip().lower()
         for fila, g in enumerate(self.exp.grupos):
-            visible = (cat is None or g.categoria == cat) and \
+            visible = (cat is None or g.categoria == cat or (cat == _VARIOS and len(g.documentos()) > 1)) and \
                       (not txt or txt in g.valor.lower() or txt in g.etiqueta.lower())
             self.tabla.setRowHidden(fila, not visible)
 
@@ -649,7 +658,8 @@ class VentanaPrincipal(QMainWindow):
         self._salida = self._salidas[0]
         varios = len(resultados) > 1
         if varios:
-            self.res_ruta.setText(f"{self._salida.parent}\n" + "\n".join(f"• {s.name}" for s in self._salidas))
+            self.res_ruta.setText(f"{self._salida.parent}\n" + "\n".join(
+                f"• {c}: {s.name}" for c, s in zip(self.exp.codigos, self._salidas)))
         else:
             self.res_ruta.setText(str(self._salida))
         correcto = all(r.correcto for r in resultados)
@@ -666,21 +676,23 @@ class VentanaPrincipal(QMainWindow):
             self.res_icono.setPixmap(icono_alerta(88))
             self.res_titulo.setText("PDF generado con datos pendientes")
             self.res_estado.setObjectName("error")
-            pendientes = [(f"{r.ruta_salida.name}: " if varios else "") + p for r in resultados for p in r.pendientes]
+            pendientes = [(f"{c} ({r.ruta_salida.name}): " if varios else "") + p
+                          for c, r in zip(self.exp.codigos, resultados) for p in r.pendientes]
             self.res_estado.setText("La verificación ha encontrado datos que siguen en el PDF. No lo compartas "
                                     "sin revisarlo:\n• " + "\n• ".join(pendientes[:12]))
         self.res_estado.style().unpolish(self.res_estado)
         self.res_estado.style().polish(self.res_estado)
-        avisos = [(f"{r.ruta_salida.name}: " if varios else "") + a for r in resultados for a in r.avisos]
+        avisos = [(f"{c} ({r.ruta_salida.name}): " if varios else "") + a
+                  for c, r in zip(self.exp.codigos, resultados) for a in r.avisos]
         self.res_avisos.setText("⚠  " + "\n⚠  ".join(avisos))
         self.res_avisos.setVisible(bool(avisos))
         for lbl in (self.res_estado, self.res_avisos):  # etiquetas con salto de línea y padding
             ancho = self.paginas.width() - 200
             lbl.setMinimumHeight(lbl.heightForWidth(ancho) + 8)
-        self.tabla_corr.horizontalHeaderItem(4).setText("Documentos y páginas" if varios else "Páginas")
-        self._ancho_documentos(self.tabla_corr, 4)
         self.b_abrir.setVisible(not varios)  # con varios, «Abrir carpeta»
         self._rellenar_correspondencias()
+        self.tabla_corr.setColumnHidden(4, not varios)
+        self._ancho_documentos(self.tabla_corr, 5)
         self._ir(2)
 
     def _rellenar_correspondencias(self) -> None:
@@ -698,16 +710,21 @@ class VentanaPrincipal(QMainWindow):
             cat.setForeground(QBrush(QColor(COLORES.get(clave, "#1E2B3A"))))
             veces = QTableWidgetItem(str(c.veces))
             veces.setTextAlignment(Qt.AlignCenter)
+            docs = QTableWidgetItem(c.documentos)
+            if "·" in c.documentos:
+                f = docs.font()
+                f.setBold(True)
+                docs.setFont(f)
             pags = QTableWidgetItem(c.paginas)
             pags.setToolTip(c.paginas)
-            for col, it in enumerate((etiqueta, original, cat, veces, pags, QTableWidgetItem(c.abreviatura))):
+            for col, it in enumerate((etiqueta, original, cat, veces, docs, pags, QTableWidgetItem(c.abreviatura))):
                 self.tabla_corr.setItem(fila, col, it)
         self.res_filtro.clear()
 
     def _filtrar_correspondencias(self) -> None:
         txt = self.res_filtro.text().strip().lower()
         for fila in range(self.tabla_corr.rowCount()):
-            celdas = (self.tabla_corr.item(fila, col).text().lower() for col in (0, 1, 2, 5))
+            celdas = (self.tabla_corr.item(fila, col).text().lower() for col in (0, 1, 2, 6))
             self.tabla_corr.setRowHidden(fila, bool(txt) and not any(txt in c for c in celdas))
 
     def _guardar_correspondencias(self) -> None:
