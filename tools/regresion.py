@@ -15,6 +15,7 @@ repositorio y bórrala al terminar.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -32,6 +33,42 @@ def resumen(ruta: Path, ocr: bool = True) -> dict:
         "datos": [[c.categoria, c.original, c.etiqueta, c.veces, c.paginas] for c in correspondencias(a)],
         "avisos": a.avisos,
     }
+
+
+def cobertura(ruta: Path, ocr: bool = True) -> dict:
+    """Qué caracteres exactos se tapan en un documento (tramos [inicio, fin) del texto leído).
+    No depende de las etiquetas: sirve para comprobar que un cambio de etiquetas no destapa nada."""
+    a = analizar(ruta, ocr=ocr)
+    tramos: list[list[int]] = []
+    for ini, fin, _ in sorted(a.ocurrencias_finales(), key=lambda o: o[0]):
+        if tramos and ini <= tramos[-1][1]:
+            tramos[-1][1] = max(tramos[-1][1], fin)
+        else:
+            tramos.append([ini, fin])
+    return {"texto": hashlib.sha1(a.texto.texto.encode("utf-8")).hexdigest(), "tapado": tramos}
+
+
+def _indices(tramos: list[list[int]]) -> set[int]:
+    return {i for a, b in tramos for i in range(a, b)}
+
+
+def comparar_cobertura(antes: dict, despues: dict) -> int:
+    """Devuelve cuántos documentos destapan algún carácter (regresiones)."""
+    regresiones = 0
+    for nombre in sorted(set(antes) | set(despues)):
+        if nombre not in antes or nombre not in despues:
+            print(f"== {nombre}: solo está en una de las dos instantáneas")
+            continue
+        a, d = antes[nombre], despues[nombre]
+        if a["texto"] != d["texto"]:
+            print(f"== {nombre}: el texto leído ha cambiado (OCR distinto): no se puede comparar carácter a carácter")
+            continue
+        destapados = _indices(a["tapado"]) - _indices(d["tapado"])
+        nuevos = _indices(d["tapado"]) - _indices(a["tapado"])
+        estado = "REGRESIÓN" if destapados else "ok"
+        print(f"== {nombre}: {estado} · {len(destapados)} caracteres destapados · {len(nuevos)} tapados de más")
+        regresiones += bool(destapados)
+    return regresiones
 
 
 def a_json(datos: dict) -> str:
@@ -89,15 +126,30 @@ def main() -> None:
     c = sub.add_parser("comparar")
     c.add_argument("antes", type=Path)
     c.add_argument("despues", type=Path)
+    cb = sub.add_parser("cobertura", help="instantánea de los caracteres tapados")
+    cb.add_argument("rutas", nargs="+", type=Path)
+    cb.add_argument("-o", "--salida", type=Path, required=True)
+    cb.add_argument("--sin-ocr", action="store_true")
+    cc = sub.add_parser("comparar-cobertura", help="¿se destapa algo respecto a la instantánea anterior?")
+    cc.add_argument("antes", type=Path)
+    cc.add_argument("despues", type=Path)
     args = ap.parse_args()
     if args.orden == "instantanea":
         datos = instantanea(args.rutas, ocr=not args.sin_ocr)
         args.salida.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(datos)} documento(s) → {args.salida}")
+    elif args.orden == "cobertura":
+        pdfs: list[Path] = []
+        for r in args.rutas:
+            pdfs += sorted(r.glob("*.pdf")) if r.is_dir() else [r]
+        datos = {p.name: cobertura(p, ocr=not args.sin_ocr) for p in pdfs}
+        args.salida.write_text(json.dumps(datos), encoding="utf-8")
+        print(f"{len(datos)} documento(s) → {args.salida}")
     else:
         antes = json.loads(args.antes.read_text(encoding="utf-8"))
         despues = json.loads(args.despues.read_text(encoding="utf-8"))
-        sys.exit(1 if comparar(antes, despues) else 0)
+        funcion = comparar_cobertura if args.orden == "comparar-cobertura" else comparar
+        sys.exit(1 if funcion(antes, despues) else 0)
 
 
 if __name__ == "__main__":

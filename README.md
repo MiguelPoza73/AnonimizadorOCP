@@ -5,29 +5,35 @@ devuelve **el mismo PDF anonimizado**. Los datos sensibles se **eliminan realmen
 con un recuadro) y en su lugar aparece una etiqueta. Todo el proceso se hace en el propio equipo: la
 aplicación no se conecta a internet.
 
-![Cada dato del texto se resalta y se sustituye por su etiqueta: el notario por [NOTARIO], las personas por [PERSONA 1] y [PERSONA 2], el DNI, el domicilio, la fecha, la referencia catastral y la cuenta por sus etiquetas. El importe se conserva.](docs/assets/como_funciona.gif)
+![Cada dato del texto se resalta y se sustituye por su etiqueta: el notario por [NOTARIO 1], las personas por [PERSONA 1] y [PERSONA 2], el DNI, el domicilio, la fecha, la referencia catastral y la cuenta por sus etiquetas. El importe se conserva.](docs/assets/como_funciona.gif)
 
 
 | Dato | Se sustituye por |
 |---|---|
-| Comparecientes | `PARTE A`, `PARTE B` (o `PARTE B1`, `PARTE B2` si hay varios en un lado) |
-| Cónyuges, administradores, apoderados, representantes, anteriores titulares, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
-| Notario, notaría y plaza del notario | `[NOTARIO]`, `[NOTARÍA]`, `[RESIDENCIA NOTARIO]` |
-| DNI, NIE, NIF, pasaporte, permiso de residencia | `[DNI PARTE A]`, `[NIE 1]`, `[NIF]`, `[PASAPORTE]` |
-| Domicilios, direcciones, municipio, código postal | `[DOMICILIO PARTE A]`, `[DIRECCIÓN FINCA]`, `[MUNICIPIO 1]`, `[CP]` |
+| Personas: comparecientes, cónyuges, administradores, apoderados, representantes, anteriores titulares, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
+| Notario, notaría y plaza del notario | `[NOTARIO 1]`, `[NOTARÍA 1]`, `[RESIDENCIA NOTARIO 1]` |
+| DNI, NIE, NIF, pasaporte, permiso de residencia | `[DNI PERSONA 1]`, `[NIE PERSONA 2]`, `[NIF 1]`, `[PASAPORTE 1]` |
+| Domicilios, direcciones, municipio, código postal | `[DOMICILIO PERSONA 1]`, `[DIRECCIÓN FINCA 1]`, `[MUNICIPIO 1]`, `[CP 1]` |
 | Sociedades y bancos (S.A., S.L., S.L.U., Sociedad Limitada, Banco…, Caja…) | `[SOCIEDAD 1]` |
 | IBAN y cuentas | `[IBAN 1]`, `[CUENTA 1]` |
-| Referencia catastral | `[REF. CATASTRAL]` |
-| Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO]`, `[TOMO]`, `[FINCA Nº]`, `[Nº PROTOCOLO]`… |
-| Códigos de la hoja de cotejo | `[CUV]`, `[CÓDIGO NOTARÍA]` |
-| Fechas (en número o en letra) | `[FECHA]` |
-| Matrículas, teléfonos, correos electrónicos | `[MATRÍCULA]`, `[TELÉFONO]`, `[EMAIL]` |
+| Referencia catastral | `[REF. CATASTRAL 1]` |
+| Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO 1]`, `[TOMO 1]`, `[FINCA Nº 1]`, `[Nº PROTOCOLO 1]`… |
+| Códigos de la hoja de cotejo | `[CUV 1]`, `[CÓDIGO NOTARÍA 1]` |
+| Fechas (en número o en letra) | `[FECHA 1]`, `[FECHA 2]`… |
+| Matrículas, teléfonos, correos electrónicos | `[MATRÍCULA 1]`, `[TELÉFONO 1]`, `[EMAIL 1]` |
+| Copias de documentos de identidad escaneadas | `[COPIA DE DOCUMENTO DE IDENTIDAD 1]` (página entera) |
+
+**Cada dato tiene su propia etiqueta** `[TIPO n]`, numerada por orden de aparición, y ningún otro dato la
+comparte: `[FECHA 1]` y `[FECHA 2]` son fechas distintas. El DNI y el domicilio de cada compareciente llevan
+su número de persona (`[DNI PERSONA 1]` es el DNI de `[PERSONA 1]`). Cuando la etiqueta no cabe en un hueco
+pequeño del PDF (una casilla de la hoja de cotejo, un folio), se escribe una abreviatura también única,
+`[*1]`, `[*2]`…, que aparece en la tabla de consulta junto a su etiqueta.
 
 **Se conservan a propósito:** las fechas de nacimiento, las fechas y números de leyes y sentencias citadas,
 los importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
 
 El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
-menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `PARTE A`).
+menciones abreviadas (por ejemplo, "el señor GARCÍA PÉREZ" pasa a ser `[PERSONA 1]`).
 
 ## Uso
 
@@ -102,7 +108,7 @@ flowchart TD
 4. **Verificación.** La aplicación vuelve a leer el PDF generado. En verde, ningún dato marcado queda en el
    archivo; en rojo, muestra los que siguen presentes: no lo compartas sin revisarlo.
 5. **Tabla de consulta.** La pantalla final muestra qué dato real hay detrás de cada etiqueta (quién es
-   `[PERSONA 1]`, qué es `[CP]`…). Es solo informativa: el PDF anonimizado es irreversible.
+   `[PERSONA 1]`, qué es `[CP 2]` o `[*3]`…). Es solo informativa: el PDF anonimizado es irreversible.
    - *Volver a revisar* te devuelve a la tabla del paso 2 **sin crear nada**. Solo si cambias algo y pulsas
      otra vez *Generar PDF anonimizado* se crea un PDF nuevo.
    - *Guardar tabla (Excel)…* la guarda en un `.csv` aparte.
@@ -175,9 +181,9 @@ formulario:
 
 - **Notario**: "Ante mí, *NOMBRE*, Notario…", "el Notario Don *NOMBRE*", "como sustituto de su compañero…".
 - **Comparecientes**: se localiza el bloque entre `COMPARECEN` e `INTERVIENEN`/`EXPONEN` y se divide en lados
-  por "De una parte" / "Y de otra". Cada lado es una letra (`PARTE A`, `PARTE B`…). Quien aparece tras
-  "casado con" se trata como cónyuge (`[PERSONA n]`), no como parte. El DNI y el domicilio que siguen a cada
-  compareciente se vinculan a él (`[DNI PARTE A]`).
+  por "De una parte" / "Y de otra". Todas las personas son `[PERSONA n]` y el DNI y el domicilio que siguen
+  a cada compareciente se vinculan a él (`[DNI PERSONA 1]`, `[DOMICILIO PERSONA 1]`). Quien aparece tras
+  "casado con" se trata como cónyuge: no se le atribuyen esos datos.
 - **Otras personas**: cualquier nombre precedido de Don/Doña/D./Dª/Sr./Sra., los administradores y
   representantes ("su apoderado, *NOMBRE*", "Administrador único: *NOMBRE*") y los colindantes ("linda con la
   de *NOMBRE*"). "*A* y *B*" se separa en dos personas si ambas tienen nombre y apellido.
@@ -218,7 +224,7 @@ flowchart LR
         R2["Rótulo<br/>«NOMBRE DE VÍA»"] --- C2["Casilla<br/>SERRANO"]
         R3["Rótulo<br/>«Nacionalidad»"] --- C3["Casilla<br/>España"]
     end
-    C1 --> E1["[NOTARIO]"]
+    C1 --> E1["[NOTARIO 1]"]
     C2 --> E2["[VÍA 1]"]
     C3 --> E3["se conserva"]
 ```

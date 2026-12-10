@@ -58,15 +58,15 @@ def test_escritura_escaneada_se_lee_y_anonimiza(escaneada, tmp_path):
         salida = plegar(TextoDocumento.desde_pdf(doc, forzar_ocr={0, 1, 2}).texto)
     for dato in ESPERADOS:
         assert plegar(dato) not in salida, dato
-    assert "parte a" in salida and "[notario]" in salida  # las etiquetas sí están
+    assert "[persona 1]" in salida and "[notario 1]" in salida  # las etiquetas sí están
 
 
 def test_escritura_mixta(tmp_path):
     """Solo la página 2 escaneada: las demás se leen como texto digital."""
     a = analizar(crear_escritura_escaneada(tmp_path / "mixta.pdf", paginas={1}))
     assert a.texto.paginas_ocr == [2]
-    parte_a = next(e for e in a.entidades if e.etiqueta == "PARTE A")
-    assert 2 in {p for x, y in parte_a.ocurrencias for p in a.texto.paginas(x, y)}
+    juan = next(e for e in a.entidades if e.valor == "JUAN EJEMPLO PRUEBAS")
+    assert 2 in {p for x, y in juan.ocurrencias for p in a.texto.paginas(x, y)}
 
 
 def test_sin_ocr_se_avisa_y_no_se_lee(escaneada):
@@ -105,7 +105,7 @@ def test_anexos_se_verifican(anexos):
 def test_copia_de_documento_de_identidad_se_tapa_entera(anexos):
     a, salida, leido = anexos
     ent = next(e for e in a.entidades if e.pagina_completa is not None)
-    assert ent.pagina_completa == 3 and ent.etiqueta == "[COPIA DE DOCUMENTO DE IDENTIDAD]"
+    assert ent.pagina_completa == 3 and ent.etiqueta == "[COPIA DE DOCUMENTO DE IDENTIDAD 1]"
     with pymupdf.open(salida.ruta_salida) as doc:
         assert doc[3].get_images() == []  # la foto y el escaneo han desaparecido
     assert _sin_espacios("COPIA DE DOCUMENTO DE IDENTIDAD") in _texto_pagina(leido, 4)
@@ -116,7 +116,7 @@ def test_ficha_con_rotulos_mal_leidos(anexos):
     pagina = _texto_pagina(leido, 5)
     for dato in ("12345678z", "pruebas", "ejemplo", "ficticio", "inventada", "932111222"):
         assert dato not in pagina, dato
-    assert "partea" in pagina and "[notario]" in pagina  # nombre al revés = PARTE A; "Hotario:" = notario
+    assert "[persona1]" in pagina and "[notario1]" in pagina  # nombre al revés = PERSONA 1; "Hotario:" = notario
 
 
 def test_bloque_de_titularidad(anexos):

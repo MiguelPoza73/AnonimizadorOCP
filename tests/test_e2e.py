@@ -40,8 +40,8 @@ def test_ningun_dato_ficticio_sobrevive(resultado, clave):
 def test_etiquetas_y_estructura(resultado, escritura_ficticia):
     _, r = resultado
     texto = _texto(r.ruta_salida)
-    for etiqueta in ("PARTE A", "PARTE B", "[NOTARIO]", "[FECHA]", "[IBAN]", "[REF. CATASTRAL]",
-                     "[DNI PARTE A]", "[DOMICILIO PARTE B]"):
+    for etiqueta in ("[PERSONA 1]", "[PERSONA 3]", "[NOTARIO 1]", "[FECHA 1]", "[IBAN 1]", "[REF. CATASTRAL 1]",
+                     "[DNI PERSONA 1]", "[DOMICILIO PERSONA 3]"):
         assert etiqueta in texto
     # El resto del texto se conserva.
     for frase in ("COMPARECEN:", "mayor de edad", "Notario del Ilustre", "INTERVIENEN:"):

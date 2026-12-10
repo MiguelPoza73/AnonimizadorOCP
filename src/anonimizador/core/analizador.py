@@ -26,6 +26,20 @@ class Analisis:
     def num_paginas(self) -> int:
         return self.texto.num_paginas
 
+    def etiqueta_libre(self, etiqueta: str, excepto: Entidad | None = None) -> str:
+        """`etiqueta` numerada y sin repetir ninguna existente: "[OCULTO]" → "[OCULTO 3]"."""
+        usadas = {e.etiqueta for e in self.entidades if e is not excepto}
+        etiqueta = " ".join(etiqueta.split()) or "[OCULTO]"
+        if not (etiqueta.startswith("[") and etiqueta.endswith("]")):
+            etiqueta = f"[{etiqueta}]"
+        if etiqueta not in usadas and re.search(r"\d\]$", etiqueta):
+            return etiqueta
+        nombre = nombre_etiqueta(etiqueta)
+        n = 1
+        while f"[{nombre} {n}]" in usadas:
+            n += 1
+        return f"[{nombre} {n}]"
+
     def ocurrencias_finales(self) -> list[tuple[int, int, Entidad]]:
         """Ocurrencias de las entidades activas, sin solapamientos."""
         return resolver_solapes([e for e in self.entidades if e.activa])
@@ -35,7 +49,7 @@ class Analisis:
         ocurrencias = self.texto.buscar(termino)
         if not ocurrencias:
             return None
-        ent = Entidad("manual", termino, etiqueta, ocurrencias, manual=True)
+        ent = Entidad("manual", termino, self.etiqueta_libre(etiqueta), ocurrencias, manual=True)
         self.entidades.insert(0, ent)
         return ent
 
@@ -137,11 +151,12 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
         if ent is None:
             valor = h.valor or " ".join(texto.texto[h.ini:h.fin].split())
             ent = grupos[clave] = Entidad(h.categoria, valor, h.etiqueta, variantes=list(h.variantes),
-                                          pagina_completa=h.pagina_completa, propagar=h.propagar)
+                                          pagina_completa=h.pagina_completa, propagar=h.propagar,
+                                          clave=clave[1], persona=h.persona)
         elif h.propagar:
             ent.propagar = True
         elif "{n}" in ent.etiqueta and "{n}" not in h.etiqueta:
-            ent.etiqueta = h.etiqueta
+            ent.etiqueta, ent.persona = h.etiqueta, h.persona  # p. ej. "[DNI {persona}]" frente a "[DNI {n}]"
         ent.ocurrencias.append((h.ini, h.fin))
     entidades = list(grupos.values())
 
@@ -182,18 +197,53 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
     vivas = {id(e) for _, _, e in resolver_solapes(entidades)}
     entidades = [e for e in entidades if id(e) in vivas]
 
-    # 5) Numerar etiquetas "{n}" por orden de aparición (sin huecos).
+    # 5) Etiquetas únicas: todas se numeran por orden de aparición ([FECHA 1], [FECHA 2]…).
     entidades.sort(key=lambda e: min(e.ocurrencias))
-    bases = Counter(e.etiqueta for e in entidades if "{n}" in e.etiqueta)
-    contador: Counter[str] = Counter()
-    for ent in entidades:
-        if "{n}" in ent.etiqueta:
-            base = ent.etiqueta
-            contador[base] += 1
-            num = f" {contador[base]}" if bases[base] > 1 else ""
-            ent.etiqueta = base.replace(" {n}", num).replace("{n}", num.strip())
-
+    numerar_etiquetas(entidades)
     return entidades
+
+
+def nombre_etiqueta(etiqueta: str) -> str:
+    """"[FECHA {n}]", "[FECHA]" o "[FECHA 3]" → "FECHA"."""
+    interior = etiqueta.strip()
+    if interior.startswith("[") and interior.endswith("]"):
+        interior = interior[1:-1]
+    return re.sub(r"\s*(?:\{n\}|\d+)$", "", interior).strip()
+
+
+def numerar_etiquetas(entidades: list[Entidad]) -> None:
+    """Cada dato recibe una etiqueta propia [TIPO n]; los datos de una persona, la suya
+    ([DNI PERSONA 2]). Dos datos distintos nunca comparten etiqueta, así un informe hecho
+    a partir del PDF anonimizado puede devolverse a los datos reales sin ambigüedad."""
+    contador: Counter[str] = Counter()
+    de_persona = []
+    for ent in entidades:
+        if "{persona}" in ent.etiqueta:
+            de_persona.append(ent)
+            continue
+        nombre = nombre_etiqueta(ent.etiqueta)
+        contador[nombre] += 1
+        ent.etiqueta = f"[{nombre} {contador[nombre]}]"
+    personas = {e.clave: e for e in entidades if e.categoria == "personas"}
+    for ent in de_persona:
+        duena = personas.get(ent.persona or "")
+        if duena is not None:
+            ent.etiqueta = ent.etiqueta.replace("{persona}", duena.etiqueta.strip("[]"))
+        else:  # la persona no se anonimiza (categoría desmarcada): etiqueta propia
+            nombre = nombre_etiqueta(ent.etiqueta.replace("{persona}", "")).strip()
+            contador[nombre] += 1
+            ent.etiqueta = f"[{nombre} {contador[nombre]}]"
+    asegurar_unicas(entidades)
+
+
+def asegurar_unicas(entidades: list[Entidad]) -> None:
+    """Último recurso: si dos datos acabaran con la misma etiqueta (una persona con dos
+    domicilios), el segundo recibe un sufijo: [DOMICILIO PERSONA 1 (2)]."""
+    usadas: Counter[str] = Counter()
+    for ent in entidades:
+        usadas[ent.etiqueta] += 1
+        if usadas[ent.etiqueta] > 1:
+            ent.etiqueta = f"{ent.etiqueta[:-1]} ({usadas[ent.etiqueta]})]"
 
 
 def _quitar_variantes_compartidas(entidades: list[Entidad]) -> None:

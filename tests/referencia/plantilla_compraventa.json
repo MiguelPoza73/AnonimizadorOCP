@@ -1,7 +1,7 @@
 {
  "datos": [
-  ["Datos registrales", "BARCELONA", "[RESIDENCIA NOTARIO]", 2, "1, 12"],
-  ["Domicilios", "Paseo de Gracia, número 32 1º de Barcelona", "[DIRECCIÓN]", 1, "12"]
+  ["Datos registrales", "BARCELONA", "[RESIDENCIA NOTARIO 1]", 2, "1, 12"],
+  ["Domicilios", "Paseo de Gracia, número 32 1º de Barcelona", "[DIRECCIÓN 1]", 1, "12"]
  ],
  "avisos": [
 

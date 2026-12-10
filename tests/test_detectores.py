@@ -62,19 +62,18 @@ def test_comparecientes_y_conyuge(tmp_path):
                        "PONS, mayores de edad.\nINTERVIENEN: en su propio nombre.\nEl señor GÓMEZ RUIZ "
                        "vende a CARMEN SOLER.")
     etiquetas = {e.valor: e.etiqueta for e in a.entidades if e.categoria == "personas"}
-    assert etiquetas["PEDRO GÓMEZ RUIZ"] == "PARTE A"
-    assert etiquetas["ANA LÓPEZ DÍAZ"].startswith("[PERSONA")
-    assert etiquetas["CARMEN SOLER VIDAL"] == "PARTE B1"
-    assert etiquetas["LUIS MARTÍ PONS"] == "PARTE B2"
+    # Todas son [PERSONA n], numeradas por orden de aparición (el cónyuge también).
+    assert etiquetas == {"PEDRO GÓMEZ RUIZ": "[PERSONA 1]", "ANA LÓPEZ DÍAZ": "[PERSONA 2]",
+                         "CARMEN SOLER VIDAL": "[PERSONA 3]", "LUIS MARTÍ PONS": "[PERSONA 4]"}
     # Las menciones abreviadas se anonimizan con la misma etiqueta.
-    parte_a = next(e for e in a.entidades if e.etiqueta == "PARTE A")
-    assert len(parte_a.ocurrencias) == 2
+    pedro = next(e for e in a.entidades if e.etiqueta == "[PERSONA 1]")
+    assert len(pedro.ocurrencias) == 2
 
 
 def test_notario(tmp_path):
     a = analizar_texto(tmp_path, "Ante mí, DON JOSÉ MARÍA PÉREZ DE LA FUENTE, Notario del Ilustre Colegio.")
     assert [(e.valor, e.etiqueta) for e in a.entidades if e.categoria == "notario"] == \
-           [("JOSÉ MARÍA PÉREZ DE LA FUENTE", "[NOTARIO]")]
+           [("JOSÉ MARÍA PÉREZ DE LA FUENTE", "[NOTARIO 1]")]
 
 
 def test_identificadores(tmp_path):
@@ -104,7 +103,7 @@ def test_nie_se_etiqueta_como_nie(tmp_path):
     a = analizar_texto(tmp_path, "COMPARECEN:\nDon JUAN PÉREZ LÓPEZ, con N.I.E. X1234567L.\n"
                                  "INTERVIENEN: en su nombre. Testigo con NIE Y1234567X.")
     docs = _por_categoria(a, "documentos")
-    assert docs["X1234567L"] == "[NIE PARTE A]"
+    assert docs["X1234567L"] == "[NIE PERSONA 1]"  # vinculado al compareciente
     assert docs["Y1234567X"].startswith("[NIE")
 
 

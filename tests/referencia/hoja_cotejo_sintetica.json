@@ -1,16 +1,16 @@
 {
  "datos": [
-  ["Notario", "Tarragona", "[NOTARÍA]", 1, "1"],
-  ["Datos registrales", "4422", "[Nº PROTOCOLO]", 1, "1"],
-  ["Notario", "Pedro Ficticio Ejemplo", "[NOTARIO]", 1, "1"],
-  ["Datos registrales", "9707325", "[CUV]", 1, "1"],
-  ["Sociedades", "INMUEBLES INVENTADOS, S.L.", "[SOCIEDAD]", 1, "1"],
-  ["Personas", "LUCIA FALSA MODELO", "[PERSONA]", 2, "1"],
-  ["DNI / NIE / NIF", "12345678Z", "[DNI]", 1, "1"],
-  ["Domicilios", "28001", "[CP]", 1, "1"],
-  ["Domicilios", "SERRANO", "[VÍA]", 1, "1"],
-  ["Domicilios", "97", "[DOMICILIO]", 1, "1"],
-  ["Domicilios", "26", "[DOMICILIO]", 1, "1"]
+  ["Notario", "Tarragona", "[NOTARÍA 1]", 1, "1"],
+  ["Datos registrales", "4422", "[Nº PROTOCOLO 1]", 1, "1"],
+  ["Notario", "Pedro Ficticio Ejemplo", "[NOTARIO 1]", 1, "1"],
+  ["Datos registrales", "9707325", "[CUV 1]", 1, "1"],
+  ["Sociedades", "INMUEBLES INVENTADOS, S.L.", "[SOCIEDAD 1]", 1, "1"],
+  ["Personas", "LUCIA FALSA MODELO", "[PERSONA 1]", 2, "1"],
+  ["DNI / NIE / NIF", "12345678Z", "[DNI 1]", 1, "1"],
+  ["Domicilios", "28001", "[CP 1]", 1, "1"],
+  ["Domicilios", "SERRANO", "[VÍA 1]", 1, "1"],
+  ["Domicilios", "97", "[DOMICILIO 1]", 1, "1"],
+  ["Domicilios", "26", "[DOMICILIO 2]", 1, "1"]
  ],
  "avisos": [
 

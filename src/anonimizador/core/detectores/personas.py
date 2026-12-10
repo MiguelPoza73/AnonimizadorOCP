@@ -1,4 +1,5 @@
-"""Notario, comparecientes (PARTE A, PARTE B…) y otras personas citadas."""
+"""Notario, comparecientes y otras personas citadas. Todas son [PERSONA n]; los documentos y
+domicilios de cada compareciente se vinculan a él ([DNI PERSONA 1], [DOMICILIO PERSONA 1])."""
 from __future__ import annotations
 
 import re
@@ -175,7 +176,6 @@ def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set
         cortes.insert(0, seg_ini)
     limites = list(zip(cortes, cortes[1:] + [seg_fin]))
 
-    letra = 0
     for lado_ini, lado_fin in limites:
         personas = []
         for m in _RE_PERSONA.finditer(texto, lado_ini, lado_fin):
@@ -188,8 +188,6 @@ def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set
         partes = [p for p in personas if not p[2]]
         if not partes:
             continue
-        nombre_lado = string.ascii_uppercase[letra % 26]
-        letra += 1
         for i, (ini, fin, conyuge, pos) in enumerate(personas):
             valor = " ".join(texto[ini:fin].split())
             clave = plegar(valor)
@@ -199,31 +197,31 @@ def _comparecientes(doc: TextoDocumento, seg_ini: int, seg_fin: int, vistos: set
             if conyuge:
                 res.append(Hallazgo("personas", ini, fin, "[PERSONA {n}]", clave, _variantes(valor)))
                 continue
-            idx = partes.index((ini, fin, conyuge, pos))
-            etiqueta = f"PARTE {nombre_lado}" + (str(idx + 1) if len(partes) > 1 else "")
-            res.append(Hallazgo("personas", ini, fin, etiqueta, clave, _variantes(valor)))
+            res.append(Hallazgo("personas", ini, fin, "[PERSONA {n}]", clave, _variantes(valor)))
 
             vistos.update(plegar(v) for v in _variantes(valor))
             # Datos de esta persona hasta la siguiente parte (los cónyuges no cortan).
             sig = next((p[3] for p in personas[i + 1:] if not p[2]), lado_fin)
-            res.extend(_datos_de_persona(doc, fin, sig, etiqueta))
+            res.extend(_datos_de_persona(doc, fin, sig, clave))
     return res
 
 
-def _datos_de_persona(doc: TextoDocumento, ini: int, fin: int, etiqueta: str) -> list[Hallazgo]:
+def _datos_de_persona(doc: TextoDocumento, ini: int, fin: int, persona: str) -> list[Hallazgo]:
+    """DNI y domicilio que siguen a un compareciente: se etiquetan con su número de persona."""
     texto = doc.texto
     res: list[Hallazgo] = []
     for m in _RE_DNI_EN_PERSONA.finditer(texto, ini, fin):
         v = m.group("v")
         clave = compactar(v)
         tipo = "PASAPORTE" if re.match(r"[A-Z]{2}", clave) else tipo_documento(clave)
-        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[{tipo} {etiqueta}]", clave))
+        res.append(Hallazgo("documentos", m.start("v"), m.end("v"), f"[{tipo} {{persona}}]", clave,
+                            persona=persona))
     for m in _RE_DOMICILIO.finditer(texto, ini, fin):
         f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
         a, b = recortar(texto, m.end(), min(f, fin))
         if b - a >= 3 and tiene_contenido(texto[a:b]):
-            res.append(Hallazgo("domicilios", a, b, f"[DOMICILIO {etiqueta}]",
-                                plegar(" ".join(texto[a:b].split()))))
+            res.append(Hallazgo("domicilios", a, b, "[DOMICILIO {persona}]",
+                                plegar(" ".join(texto[a:b].split())), persona=persona))
     return res
 
 

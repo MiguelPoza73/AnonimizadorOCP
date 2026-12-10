@@ -285,7 +285,7 @@ class VentanaPrincipal(QMainWindow):
         info.setSpacing(2)
         t = QLabel("Qué hay detrás de cada etiqueta")
         t.setObjectName("tituloTarjeta")
-        ayuda = QLabel("Tabla de consulta: quién es [PERSONA 1], qué es [CP]… Es solo informativa: el PDF "
+        ayuda = QLabel("Tabla de consulta: quién es [PERSONA 1], qué es [CP 2] o [*3]… Es solo informativa: el PDF "
                        "anonimizado no contiene estos datos y no se pueden recuperar a partir de él.")
         ayuda.setObjectName("ayuda")
         ayuda.setWordWrap(True)
@@ -300,8 +300,11 @@ class VentanaPrincipal(QMainWindow):
         cab.addWidget(self.res_filtro, 0, Qt.AlignBottom)
         corr.capa.addLayout(cab)
 
-        self.tabla_corr = QTableWidget(0, 5)
-        self.tabla_corr.setHorizontalHeaderLabels(["Etiqueta", "Texto original", "Categoría", "Veces", "Páginas"])
+        self.tabla_corr = QTableWidget(0, 6)
+        self.tabla_corr.setHorizontalHeaderLabels(["Etiqueta", "Texto original", "Categoría", "Veces", "Páginas",
+                                                   "En el PDF"])
+        self.tabla_corr.horizontalHeaderItem(5).setToolTip(
+            "Abreviatura escrita en el PDF donde la etiqueta no cabía en el hueco ([*1], [*2]…)")
         self.tabla_corr.verticalHeader().hide()
         self.tabla_corr.setAlternatingRowColors(True)
         self.tabla_corr.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -311,7 +314,7 @@ class VentanaPrincipal(QMainWindow):
         h = self.tabla_corr.horizontalHeader()
         h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         h.setSectionResizeMode(1, QHeaderView.Stretch)
-        for col in (2, 3, 4):
+        for col in (2, 3, 4, 5):
             h.setSectionResizeMode(col, QHeaderView.ResizeToContents)
         corr.capa.addWidget(self.tabla_corr, 1)
         c.addWidget(corr, 1)
@@ -440,11 +443,11 @@ class VentanaPrincipal(QMainWindow):
         elif item.column() == 3:
             texto = item.text().strip()
             if texto:
-                ent.etiqueta = texto
-            else:
-                self.tabla.blockSignals(True)
-                item.setText(ent.etiqueta)
-                self.tabla.blockSignals(False)
+                # Cada dato tiene su propia etiqueta [X n]: si ya la usa otro dato, se numera.
+                ent.etiqueta = self.analisis.etiqueta_libre(texto, excepto=ent)
+            self.tabla.blockSignals(True)
+            item.setText(ent.etiqueta)
+            self.tabla.blockSignals(False)
 
     def _actualizar_resumen(self) -> None:
         a = self.analisis
@@ -557,14 +560,15 @@ class VentanaPrincipal(QMainWindow):
             cat.setForeground(QBrush(QColor(COLORES.get(clave, "#1E2B3A"))))
             veces = QTableWidgetItem(str(c.veces))
             veces.setTextAlignment(Qt.AlignCenter)
-            for col, it in enumerate((etiqueta, original, cat, veces, QTableWidgetItem(c.paginas))):
+            for col, it in enumerate((etiqueta, original, cat, veces, QTableWidgetItem(c.paginas),
+                                      QTableWidgetItem(c.abreviatura))):
                 self.tabla_corr.setItem(fila, col, it)
         self.res_filtro.clear()
 
     def _filtrar_correspondencias(self) -> None:
         txt = self.res_filtro.text().strip().lower()
         for fila in range(self.tabla_corr.rowCount()):
-            celdas = (self.tabla_corr.item(fila, col).text().lower() for col in (0, 1, 2))
+            celdas = (self.tabla_corr.item(fila, col).text().lower() for col in (0, 1, 2, 5))
             self.tabla_corr.setRowHidden(fila, bool(txt) and not any(txt in c for c in celdas))
 
     def _guardar_correspondencias(self) -> None:

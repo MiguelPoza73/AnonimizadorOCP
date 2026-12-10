@@ -8,6 +8,7 @@ from pathlib import Path
 import pymupdf
 
 from .analizador import Analisis, abrir_pdf
+from .entidades import Entidad
 from .documento import Tramo, lineas_de_pagina
 from .verificador import verificar_detalle
 
@@ -39,8 +40,14 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
     texto = analisis.texto
     ocurrencias = analisis.ocurrencias_finales()
 
-    # Etiqueta a escribir por página: (tramo, etiqueta)
-    por_pagina: dict[int, list[tuple[Tramo, str | None]]] = defaultdict(list)
+    # Etiquetas que no caben en su hueco: abreviatura única [*1], [*2]… (se vuelven a asignar
+    # en cada generación y se muestran en la tabla de consulta).
+    for e in analisis.entidades:
+        e.abreviatura = None
+    abreviador = _Abreviador()
+
+    # Etiqueta a escribir por página: (tramo, entidad cuya etiqueta se escribe en él)
+    por_pagina: dict[int, list[tuple[Tramo, Entidad | None]]] = defaultdict(list)
     completas: dict[int, str] = {}  # página (desde 0) que se tapa entera → etiqueta
     for ini, fin, ent in ocurrencias:
         if ent.pagina_completa is not None:
@@ -54,11 +61,11 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
         if tramos[0].ancho >= principal.ancho * 0.6:
             principal = tramos[0]
         for t in tramos:
-            por_pagina[t.pagina].append((t, ent.etiqueta if t is principal else None))
+            por_pagina[t.pagina].append((t, ent if t is principal else None))
 
     avisos = list(analisis.avisos)
     with abrir_pdf(analisis.ruta) as doc:
-        _redactar(doc, por_pagina, completas, avisos, progreso)
+        _redactar(doc, por_pagina, completas, avisos, progreso, abreviador)
         _limpiar(doc)
         ruta_salida.parent.mkdir(parents=True, exist_ok=True)
         doc.save(ruta_salida, garbage=4, deflate=True, clean=True)
@@ -70,17 +77,17 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
     for _ in range(2):
         if not entidades or not texto.paginas_ocr:
             break
-        extra: dict[int, list[tuple[Tramo, str | None]]] = defaultdict(list)
+        extra: dict[int, list[tuple[Tramo, Entidad | None]]] = defaultdict(list)
         for ent in entidades:
             for a, b in salida.buscar(ent.valor):
                 tramos = [t for t in salida.tramos(a, b) if t.ocr]
                 for k, t in enumerate(tramos):
-                    extra[t.pagina].append((t, ent.etiqueta if k == 0 else None))
+                    extra[t.pagina].append((t, ent if k == 0 else None))
         if not extra:
             break
         temporal = ruta_salida.with_name(ruta_salida.stem + ".tmp.pdf")
         with pymupdf.open(ruta_salida) as doc:
-            _redactar(doc, extra, {}, [], None)
+            _redactar(doc, extra, {}, [], None, abreviador)
             doc.save(temporal, garbage=4, deflate=True, clean=True)
         temporal.replace(ruta_salida)
         pendientes, entidades, salida = verificar_detalle(ruta_salida, analisis)
@@ -89,8 +96,21 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
     return Resultado(ruta_salida, len(ocurrencias), pendientes, avisos)
 
 
-def _redactar(doc: pymupdf.Document, por_pagina: dict[int, list[tuple[Tramo, str | None]]],
-              completas: dict[int, str], avisos: list[str], progreso) -> None:
+class _Abreviador:
+    """Asigna [*1], [*2]… a las entidades cuya etiqueta no cabe en algún hueco."""
+
+    def __init__(self) -> None:
+        self.n = 0
+
+    def __call__(self, ent: Entidad) -> str:
+        if ent.abreviatura is None:
+            self.n += 1
+            ent.abreviatura = f"[*{self.n}]"
+        return ent.abreviatura
+
+
+def _redactar(doc: pymupdf.Document, por_pagina: dict[int, list[tuple[Tramo, Entidad | None]]],
+              completas: dict[int, str], avisos: list[str], progreso, abreviador: _Abreviador) -> None:
     for num, etiqueta in completas.items():
         _tapar_pagina(doc[num], etiqueta)
     total = max(1, len(por_pagina))
@@ -111,9 +131,9 @@ def _redactar(doc: pymupdf.Document, por_pagina: dict[int, list[tuple[Tramo, str
         if _glifos_fuera(page, rects) != antes:
             avisos.append(f"Página {num + 1}: parte del texto no anonimizado se ha desplazado "
                           "al reescribir la página. Revísala visualmente.")
-        for tramo, etiqueta in elementos:
-            if etiqueta:
-                _escribir_etiqueta(page, tramo, etiqueta)
+        for tramo, ent in elementos:
+            if ent is not None:
+                _escribir_etiqueta(page, tramo, ent, abreviador)
         if progreso:
             progreso(int(80 * (i + 1) / total))
 
@@ -146,13 +166,21 @@ def _glifos_fuera(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> Counter:
     return huella
 
 
-def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
+def _candidatas(ent: Entidad, abreviador: _Abreviador):
+    """La etiqueta completa y, si no cabe, la abreviatura única de la entidad ([*3] o *3)."""
+    yield ent.etiqueta
+    abreviatura = abreviador(ent)
+    yield abreviatura
+    yield abreviatura.strip("[]")
+
+
+def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: _Abreviador) -> None:
     if tramo.caja is not None and tramo.giro % 180:
-        _escribir_etiqueta_girada(page, tramo, etiqueta)
+        _escribir_etiqueta_girada(page, tramo, ent, abreviador)
         return
     ancho_disp = max(tramo.ancho, 1.0)
-    # Huecos muy cortos (folio "90", inscripción "2ª"): etiqueta compacta legible.
-    for candidata in (etiqueta, "[*]", "*"):
+    # Huecos muy cortos (folio "90", inscripción "2ª"): abreviatura única legible.
+    for candidata in _candidatas(ent, abreviador):
         etiqueta = candidata
         if ancho_disp / (_ANCHO_COURIER * len(etiqueta)) >= min(6.5, tramo.tam):
             break
@@ -168,14 +196,14 @@ def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
                      fontsize=tam, color=(0, 0, 0))
 
 
-def _escribir_etiqueta_girada(page: pymupdf.Page, tramo: Tramo, etiqueta: str) -> None:
+def _escribir_etiqueta_girada(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: _Abreviador) -> None:
     """Página escaneada en horizontal (cheques): la etiqueta sigue la dirección del texto,
     de abajo arriba (giro 90) o de arriba abajo (giro 270), centrada en el hueco."""
     r = tramo.rect
     largo = r.height  # el texto corre en vertical en la página original
-    for candidata in (etiqueta, "[*]", "*"):
+    for candidata in _candidatas(ent, abreviador):
         tam = min(tramo.tam, largo / (_ANCHO_COURIER * len(candidata)))
-        if tam >= min(6.5, tramo.tam) or candidata == "*":
+        if tam >= min(6.5, tramo.tam):
             break
     tam = max(tam, _TAM_MIN)
     largo_txt = _ANCHO_COURIER * tam * len(candidata)

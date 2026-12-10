@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 # clave -> (nombre visible, descripción)
 CATEGORIAS: dict[str, tuple[str, str]] = {
-    "personas": ("Personas", "Comparecientes (PARTE A, B…), administradores, representantes y otras personas"),
+    "personas": ("Personas", "Comparecientes, administradores, representantes y otras personas ([PERSONA n])"),
     "notario": ("Notario", "Nombre del notario autorizante o sustituto"),
     "fechas": ("Fechas", "Fechas en número o en letra (no las de leyes citadas ni las de nacimiento)"),
     "documentos": ("DNI / NIE / NIF", "Documentos de identidad y fiscales"),
@@ -29,12 +29,13 @@ class Hallazgo:
     categoria: str
     ini: int
     fin: int
-    etiqueta: str  # puede contener "{n}" para numerar automáticamente
+    etiqueta: str  # "[TIPO {n}]": se numera automáticamente; "[DNI {persona}]": se vincula a una persona
     clave: str | None = None  # agrupa hallazgos de la misma entidad
     variantes: list[str] = field(default_factory=list)  # textos extra a buscar
     valor: str | None = None  # texto completo si el dato ocupa varios trozos (casilla de dos líneas)
     pagina_completa: int | None = None  # se tapa la página entera (número desde 0)
     propagar: bool = True  # buscar el valor en todo el documento (no con lecturas dudosas del OCR)
+    persona: str | None = None  # clave de la persona a la que pertenece el dato ("[DNI {persona}]")
 
 
 @dataclass
@@ -48,6 +49,9 @@ class Entidad:
     manual: bool = False
     pagina_completa: int | None = None  # copia de documento de identidad: se tapa la página entera
     propagar: bool = True
+    clave: str = ""  # identifica el dato al agrupar (nombre plegado, número compactado…)
+    persona: str | None = None  # clave de la persona a la que pertenece (DNI, domicilio de un compareciente)
+    abreviatura: str | None = None  # "[*3]": lo que se escribe en el PDF si la etiqueta no cabe
 
     @property
     def nombre_categoria(self) -> str:

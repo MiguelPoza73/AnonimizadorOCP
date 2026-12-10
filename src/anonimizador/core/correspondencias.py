@@ -20,6 +20,7 @@ class Correspondencia:
     original: str
     veces: int
     paginas: str
+    abreviatura: str = ""  # "[*3]" si en algún hueco del PDF la etiqueta no cabía
 
 
 def correspondencias(analisis: Analisis) -> list[Correspondencia]:
@@ -30,7 +31,7 @@ def correspondencias(analisis: Analisis) -> list[Correspondencia]:
             continue
         paginas = sorted({p for a, b in ent.ocurrencias for p in analisis.texto.paginas(a, b)})
         res.append(Correspondencia(ent.etiqueta, ent.nombre_categoria, ent.valor, len(ent.ocurrencias),
-                                   rango_paginas(paginas)))
+                                   rango_paginas(paginas), ent.abreviatura or ""))
     return res
 
 
@@ -44,9 +45,9 @@ def exportar_csv(analisis: Analisis, ruta: str | Path) -> Path:
     with ruta.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow([f"CONFIDENCIAL - Datos ocultados en {analisis.ruta.name}"])
-        w.writerow(["Etiqueta", "Categoría", "Texto original", "Veces", "Páginas"])
+        w.writerow(["Etiqueta", "Categoría", "Texto original", "Veces", "Páginas", "Abreviatura en el PDF"])
         for c in correspondencias(analisis):
-            w.writerow([c.etiqueta, c.categoria, c.original, c.veces, c.paginas])
+            w.writerow([c.etiqueta, c.categoria, c.original, c.veces, c.paginas, c.abreviatura])
     return ruta
 
 

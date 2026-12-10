@@ -19,11 +19,11 @@ SALIDA = RAIZ / "docs" / "assets" / "como_funciona.gif"
 
 # Texto ficticio: (texto, etiqueta). Sin etiqueta = se conserva.
 TEXTO = [
-    ("Ante mí, ", None), ("Alberto Ruiz Soler", "[NOTARIO]"), (", Notario de Valencia, comparece Doña ", None),
-    ("Lucía Martín Ortega", "[PERSONA 1]"), (", con DNI ", None), ("12345678Z", "[DNI 1]"),
-    (" y domicilio en ", None), ("calle Mayor, número 5, de Sagunto", "[DOMICILIO 1]"),
-    (". El ", None), ("3 de marzo de 2025", "[FECHA]"), (" vende la finca con referencia catastral ", None),
-    ("9872023VH5797S0001WX", "[REF. CATASTRAL]"), (" a Don ", None), ("Eduardo García Pons", "[PERSONA 2]"),
+    ("Ante mí, ", None), ("Alberto Ruiz Soler", "[NOTARIO 1]"), (", Notario de Valencia, comparece Doña ", None),
+    ("Lucía Martín Ortega", "[PERSONA 1]"), (", con DNI ", None), ("12345678Z", "[DNI PERSONA 1]"),
+    (" y domicilio en ", None), ("calle Mayor, número 5, de Sagunto", "[DOMICILIO PERSONA 1]"),
+    (". El ", None), ("3 de marzo de 2025", "[FECHA 1]"), (" vende la finca con referencia catastral ", None),
+    ("9872023VH5797S0001WX", "[REF. CATASTRAL 1]"), (" a Don ", None), ("Eduardo García Pons", "[PERSONA 2]"),
     (", que paga 150.000 euros por transferencia a la cuenta ", None),
     ("ES91 2100 0418 4502 0005 1332", "[IBAN 1]"), (".", None),
 ]
@@ -172,7 +172,7 @@ ENTRADA = [
     ("DNI", "ctx"), (" ", ""), ("12345678Z", "patron"), (", ", ""), ("vecino de", "ctx"), (" ", ""),
     ("Sagunto", "formula"), (".", ""),
 ]
-ETIQUETAS = {"Eduardo García Pons": "[PERSONA 1]", "12345678Z": "[DNI 1]", "Sagunto": "[MUNICIPIO 1]"}
+ETIQUETAS = {"Eduardo García Pons": "[PERSONA 1]", "12345678Z": "[DNI PERSONA 1]", "Sagunto": "[MUNICIPIO 1]"}
 FLECHAS = [("Don", "Eduardo García Pons"), ("DNI", "12345678Z"), ("vecino de", "Sagunto")]
 
 W2, H2, X_TEXTO, Y_ENTRADA, Y_SALIDA = 960, 500, 160, 330, 410
