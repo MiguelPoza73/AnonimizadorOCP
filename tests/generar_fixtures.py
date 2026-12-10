@@ -248,6 +248,7 @@ def crear_expediente(carpeta: str | Path) -> list[Path]:
     """Expediente ficticio: la escritura y su hoja de cotejo, con las mismas personas escritas de
     otra forma (en otro orden, sin tildes, con otras mayúsculas), como en los documentos reales."""
     carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
     escritura = crear_escritura(carpeta / "escritura.pdf")
     hoja = crear_hoja_cotejo(carpeta / "hoja_cotejo.pdf", {
         "notaria": "Barcelona",
