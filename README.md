@@ -89,7 +89,7 @@ flowchart TD
     H -->|"Anonimizar otro documento"| A
 ```
 
-1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF a la
+1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra el PDF (o varios) a la
    ventana o pulsa *Seleccionar PDF…*. Sirve para escrituras y para hojas de cotejo. Con *Leer páginas
    escaneadas (OCR)* marcado, las páginas que son imágenes también se leen y se anonimizan.
 
@@ -125,6 +125,27 @@ para saber qué dato hay detrás.
 ![La aplicación con la tabla de consulta a la izquierda y el PDF anonimizado a la derecha; al buscar una etiqueta en la tabla aparece el dato real que sustituye.](docs/assets/demo_4_comparar.gif)
 
 <sub>Grabaciones con documentos de demostración inventados.</sub>
+
+### Varios documentos de la misma operación (expediente)
+
+Si una operación tiene varios documentos (por ejemplo, la escritura y su hoja de cotejo), **selecciónalos o
+arrástralos todos a la vez**. Se anonimizan juntos y el mismo dato lleva la misma etiqueta en todos:
+si Juan Benito Gutiérrez es `[PERSONA 1]` en la escritura, también es `[PERSONA 1]` en la hoja de cotejo,
+aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repiten en todo el expediente.
+
+- **Revisar.** La tabla es una sola para todo el expediente. La columna *Documentos y páginas* indica dónde
+  aparece cada dato (`escritura.pdf: 1-3 · hoja.pdf: 1`) y el resumen indica cuántos datos aparecen en
+  varios documentos.
+- **Posibles coincidencias.** Cuando dos datos se parecen pero no es seguro que sean el mismo (un nombre
+  incompleto, o una letra mal leída por el OCR), aparecen arriba de la tabla con dos botones:
+  *Es el mismo* (pasan a compartir etiqueta) o *Son distintos* (se mantienen separados). El programa nunca
+  une dos personas solo por compartir un apellido.
+- **Generar.** Se elige una carpeta y en ella se crea un `<nombre>_anonimizado.pdf` por documento. Cada
+  uno se verifica por separado.
+- **Tabla de consulta.** Una sola para todo el expediente (`expediente_correspondencias.csv`), con los
+  documentos y páginas de cada dato.
+
+Con un solo documento todo funciona exactamente igual que antes.
 
 
 
@@ -253,6 +274,11 @@ La interfaz muestra la tabla de entidades con su categoría, texto original, sus
 apariciones y páginas. Nada se modifica hasta que el usuario pulsa *Generar*. Tras generar, la tabla de
 consulta (`core/correspondencias.py`) muestra la relación etiqueta → dato real y puede exportarse a CSV.
 
+Con varios documentos (`core/expediente.py`), cada uno se analiza por separado y después: se busca cada
+dato de un documento en los demás (búsqueda cruzada), se vinculan los que son el mismo (mismo nombre con
+los apellidos en cualquier orden, mismo documento de identidad, misma sociedad, mismo lugar) y se numeran
+las etiquetas en común. Los parecidos dudosos se proponen al usuario en lugar de unirse solos.
+
 ### 5. Redacción y verificación
 
 `core/redactor.py` usa la **redacción nativa de PyMuPDF**: los caracteres se eliminan del flujo de contenido
@@ -305,6 +331,7 @@ tests/test_referencia.py`. Para documentos reales (que nunca se suben al reposit
 datos se dejan de detectar, cuáles son nuevos y cuáles cambian de etiqueta.
 
 Modo sin interfaz (útil para pruebas): `AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf]`
+o, para un expediente, `AnonimizadorEscrituras.exe --expediente a.pdf b.pdf --carpeta salida`
 (código de salida 0 = correcto, 1 = error, 2 = datos pendientes tras la verificación).
 
 ### Estructura
@@ -316,6 +343,7 @@ src/anonimizador/
                          y formulario.py para las hojas de cotejo
   core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
   core/correspondencias.py  Tabla de consulta etiqueta → dato real y exportación a CSV
+  core/expediente.py     Varios documentos: búsqueda cruzada, vínculos entre documentos y numeración común
   core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
   core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato
   gui/                   Interfaz PySide6 (tema.qss = estilo visual)

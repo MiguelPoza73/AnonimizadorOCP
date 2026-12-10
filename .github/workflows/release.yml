@@ -57,6 +57,15 @@ jobs:
           # Página 4: copia de documento de identidad tapada entera. Página 7: cheque girado con etiquetas.
           python -c "import pymupdf, sys; d = pymupdf.open('anexos_out.pdf'); ok = 'COPIA DE DOCUMENTO' in d[3].get_text() and not d[3].get_images() and '[PERSONA 3]' in d[6].get_text(); sys.exit(0 if ok else 'El .exe no ha tapado la copia del documento de identidad o no ha leído el cheque girado')"
 
+      - name: Prueba de humo del expediente (varios documentos con etiquetas comunes)
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tests'); from generar_fixtures import crear_expediente; crear_expediente('exp')"
+          $p = Start-Process dist/AnonimizadorEscrituras.exe -ArgumentList "--expediente","exp/escritura.pdf","exp/hoja_cotejo.pdf","--carpeta","exp_out" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode) con el expediente" }
+          # La misma persona y el mismo notario llevan la misma etiqueta en los dos documentos.
+          python -c "import pymupdf, sys, os; ts = [''.join(p.get_text() for p in pymupdf.open('exp_out/' + f)) for f in ('escritura_anonimizado.pdf', 'hoja_cotejo_anonimizado.pdf')]; ok = all('[PERSONA 1]' in t and '[NOTARIO 1]' in t and 'Ficticio' not in t for t in ts) and os.path.exists('exp_out/expediente_correspondencias.csv'); sys.exit(0 if ok else 'El .exe no ha anonimizado el expediente con etiquetas comunes')"
+
       - name: Empaquetar en .zip (Chrome bloquea menos los .zip que los .exe sin firmar)
         shell: pwsh
         run: Compress-Archive -Path dist/AnonimizadorEscrituras.exe -DestinationPath dist/AnonimizadorEscrituras.zip

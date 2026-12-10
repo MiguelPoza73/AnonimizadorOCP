@@ -126,9 +126,17 @@ def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3
     return ruta
 
 
-def crear_hoja_cotejo(ruta: str | Path) -> Path:
+HOJA = {
+    "notaria": "Tarragona", "notario": "Pedro Ficticio Ejemplo", "vendedor": "INMUEBLES INVENTADOS, S.L.",
+    "comprador": "LUCIA FALSA MODELO", "nombre": "LUCIA FALSA MODELO", "documento": "NIF - 12345678Z",
+    "nacionalidad": "España",
+}
+
+
+def crear_hoja_cotejo(ruta: str | Path, valores: dict | None = None) -> Path:
     """Formulario sintético con la estructura de una hoja de cotejo: rótulos sobre fondo
     azul y valores en casillas blancas (encima o a la derecha del rótulo)."""
+    v = {**HOJA, **(valores or {})}
     doc = pymupdf.open()
     page = doc.new_page(width=595, height=842)
     azul, blanco = (0.74, 0.77, 0.92), (1, 1, 1)
@@ -150,21 +158,21 @@ def crear_hoja_cotejo(ruta: str | Path) -> Path:
     page.insert_text((87, 48), "Folios", fontname="helv", fontsize=5)
     casilla(34, 50, 62, "4422")
     casilla(85, 50, 115, "48")
-    casilla(260, 40, 470, "Tarragona", "Notaría:")
-    casilla(260, 53, 470, "Pedro Ficticio Ejemplo", "Notario D/Dª:")
+    casilla(260, 40, 470, v["notaria"], "Notaría:")
+    casilla(260, 53, 470, v["notario"], "Notario D/Dª:")
     casilla(530, 53, 570, "9707325", "CUV:")
     casilla(90, 120, 100, "3", "Vendedor")
-    casilla(110, 120, 200, "INMUEBLES INVENTADOS, S.L.", borde=True)
+    casilla(110, 120, 200, v["vendedor"], borde=True)
     casilla(90, 140, 100, "7", "Comprador")
-    casilla(110, 140, 200, "LUCIA FALSA MODELO", borde=True)
-    casilla(60, 200, 300, "LUCIA FALSA MODELO", "Nombre", arriba=True)
+    casilla(110, 140, 200, v["comprador"], borde=True)
+    casilla(60, 200, 300, v["nombre"], "Nombre", arriba=True)
     casilla(60, 220, 120, "28001", "CP", arriba=True)
     casilla(130, 220, 300, "CALLE", "TIPO DE VÍA", arriba=True)
     casilla(310, 220, 450, "SERRANO", "NOMBRE DE VÍA", arriba=True)
     casilla(60, 240, 120, "97", "Nº", arriba=True)
-    casilla(310, 200, 450, "NIF - 12345678Z", "Tipo y número de documento", arriba=True)
+    casilla(310, 200, 450, v["documento"], "Tipo y número de documento", arriba=True)
     casilla(310, 240, 450, "10/12/1976", "Fecha nacim.", arriba=True)
-    casilla(460, 240, 560, "España", "Nacionalidad", arriba=True)
+    casilla(460, 240, 560, v["nacionalidad"], "Nacionalidad", arriba=True)
     # Un número en una casilla cerca del pie no es un número de página.
     casilla(60, 745, 120, "26", "Nº", arriba=True)
     page.insert_text((280, 810), "Página 1 de 1", fontname="helv", fontsize=7)
@@ -234,6 +242,22 @@ def crear_anexos_escaneados(ruta: str | Path) -> Path:
     escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
              paginas=set(range(doc.page_count - 4, doc.page_count)))
     return ruta
+
+
+def crear_expediente(carpeta: str | Path) -> list[Path]:
+    """Expediente ficticio: la escritura y su hoja de cotejo, con las mismas personas escritas de
+    otra forma (en otro orden, sin tildes, con otras mayúsculas), como en los documentos reales."""
+    carpeta = Path(carpeta)
+    escritura = crear_escritura(carpeta / "escritura.pdf")
+    hoja = crear_hoja_cotejo(carpeta / "hoja_cotejo.pdf", {
+        "notaria": "Barcelona",
+        "notario": "Alberto Ficticio Notarial",          # mayúsculas distintas
+        "vendedor": "PRUEBAS EJEMPLO, JUAN",             # apellidos delante
+        "comprador": "MARIA INVENTADA DE LA SIMULACION",  # sin tildes
+        "nombre": "MARIA INVENTADA DE LA SIMULACION",
+        "documento": "NIF - 87654321X",                  # el DNI de la compradora
+    })
+    return [escritura, hoja]
 
 if __name__ == "__main__":
     import sys

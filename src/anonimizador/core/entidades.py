@@ -52,6 +52,7 @@ class Entidad:
     clave: str = ""  # identifica el dato al agrupar (nombre plegado, número compactado…)
     persona: str | None = None  # clave de la persona a la que pertenece (DNI, domicilio de un compareciente)
     abreviatura: str | None = None  # "[*3]": lo que se escribe en el PDF si la etiqueta no cabe
+    plantilla: str = ""  # etiqueta antes de numerar ("[FECHA {n}]", "[DNI {persona}]"): para renumerar
 
     @property
     def nombre_categoria(self) -> str:

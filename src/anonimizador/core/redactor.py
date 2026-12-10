@@ -32,7 +32,9 @@ def ruta_salida_por_defecto(ruta: Path) -> Path:
     return ruta.with_name(f"{ruta.stem}_anonimizado.pdf")
 
 
-def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progreso=None) -> Resultado:
+def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progreso=None,
+               abreviador: "Abreviador | None" = None) -> Resultado:
+    """`abreviador`: compartido entre los documentos de un expediente."""
     ruta_salida = Path(ruta_salida) if ruta_salida else ruta_salida_por_defecto(analisis.ruta)
     if ruta_salida.resolve() == analisis.ruta.resolve():
         raise ValueError("El archivo de salida no puede sobrescribir el original.")
@@ -44,7 +46,7 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
     # en cada generación y se muestran en la tabla de consulta).
     for e in analisis.entidades:
         e.abreviatura = None
-    abreviador = _Abreviador()
+    abreviador = abreviador or Abreviador()
 
     # Etiqueta a escribir por página: (tramo, entidad cuya etiqueta se escribe en él)
     por_pagina: dict[int, list[tuple[Tramo, Entidad | None]]] = defaultdict(list)
@@ -96,21 +98,22 @@ def anonimizar(analisis: Analisis, ruta_salida: str | Path | None = None, progre
     return Resultado(ruta_salida, len(ocurrencias), pendientes, avisos)
 
 
-class _Abreviador:
-    """Asigna [*1], [*2]… a las entidades cuya etiqueta no cabe en algún hueco."""
+class Abreviador:
+    """Asigna [*1], [*2]… a las etiquetas que no caben en algún hueco. Va por etiqueta: en un
+    expediente, el mismo dato tiene la misma abreviatura en todos los documentos."""
 
     def __init__(self) -> None:
-        self.n = 0
+        self.por_etiqueta: dict[str, str] = {}
 
     def __call__(self, ent: Entidad) -> str:
-        if ent.abreviatura is None:
-            self.n += 1
-            ent.abreviatura = f"[*{self.n}]"
+        if ent.etiqueta not in self.por_etiqueta:
+            self.por_etiqueta[ent.etiqueta] = f"[*{len(self.por_etiqueta) + 1}]"
+        ent.abreviatura = self.por_etiqueta[ent.etiqueta]
         return ent.abreviatura
 
 
 def _redactar(doc: pymupdf.Document, por_pagina: dict[int, list[tuple[Tramo, Entidad | None]]],
-              completas: dict[int, str], avisos: list[str], progreso, abreviador: _Abreviador) -> None:
+              completas: dict[int, str], avisos: list[str], progreso, abreviador: Abreviador) -> None:
     for num, etiqueta in completas.items():
         _tapar_pagina(doc[num], etiqueta)
     total = max(1, len(por_pagina))
@@ -166,7 +169,7 @@ def _glifos_fuera(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> Counter:
     return huella
 
 
-def _candidatas(ent: Entidad, abreviador: _Abreviador):
+def _candidatas(ent: Entidad, abreviador: Abreviador):
     """La etiqueta completa y, si no cabe, la abreviatura única de la entidad ([*3] o *3)."""
     yield ent.etiqueta
     abreviatura = abreviador(ent)
@@ -174,7 +177,7 @@ def _candidatas(ent: Entidad, abreviador: _Abreviador):
     yield abreviatura.strip("[]")
 
 
-def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: _Abreviador) -> None:
+def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: Abreviador) -> None:
     if tramo.caja is not None and tramo.giro % 180:
         _escribir_etiqueta_girada(page, tramo, ent, abreviador)
         return
@@ -196,7 +199,7 @@ def _escribir_etiqueta(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviado
                      fontsize=tam, color=(0, 0, 0))
 
 
-def _escribir_etiqueta_girada(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: _Abreviador) -> None:
+def _escribir_etiqueta_girada(page: pymupdf.Page, tramo: Tramo, ent: Entidad, abreviador: Abreviador) -> None:
     """Página escaneada en horizontal (cheques): la etiqueta sigue la dirección del texto,
     de abajo arriba (giro 90) o de arriba abajo (giro 270), centrada en el hueco."""
     r = tramo.rect

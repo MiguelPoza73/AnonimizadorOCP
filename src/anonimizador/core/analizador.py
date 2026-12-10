@@ -50,6 +50,7 @@ class Analisis:
         if not ocurrencias:
             return None
         ent = Entidad("manual", termino, self.etiqueta_libre(etiqueta), ocurrencias, manual=True)
+        ent.plantilla = ent.etiqueta
         self.entidades.insert(0, ent)
         return ent
 
@@ -218,6 +219,7 @@ def numerar_etiquetas(entidades: list[Entidad]) -> None:
     contador: Counter[str] = Counter()
     de_persona = []
     for ent in entidades:
+        ent.plantilla = ent.plantilla or ent.etiqueta
         if "{persona}" in ent.etiqueta:
             de_persona.append(ent)
             continue

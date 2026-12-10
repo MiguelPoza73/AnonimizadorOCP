@@ -32,7 +32,39 @@ def _modo_sin_interfaz(args: list[str]) -> int:
     return 0 if r.correcto else 2
 
 
+def _modo_expediente(args: list[str]) -> int:
+    """AnonimizadorEscrituras.exe --expediente a.pdf b.pdf … --carpeta salida [--sin-ocr]
+    Anonimiza varios documentos de una operación con etiquetas comunes; en la carpeta deja un
+    PDF anonimizado por documento y expediente_correspondencias.csv.
+    Código de salida: 0 correcto, 1 error, 2 datos pendientes tras la verificación."""
+    from pathlib import Path
+
+    from anonimizador.core.expediente import analizar_expediente, anonimizar_expediente, exportar_csv_expediente
+
+    try:
+        ocr = "--sin-ocr" not in args
+        carpeta = Path(args[args.index("--carpeta") + 1]) if "--carpeta" in args else None
+        pdfs = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--carpeta")]
+        exp = analizar_expediente(pdfs, ocr=ocr)
+        carpeta = carpeta or Path(pdfs[0]).parent
+        carpeta.mkdir(parents=True, exist_ok=True)
+        resultados = anonimizar_expediente(exp, carpeta)
+        csv = exportar_csv_expediente(exp, carpeta / "expediente_correspondencias.csv")
+    except Exception as e:  # noqa: BLE001
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    for r in resultados:
+        print(f"{r.ruta_salida} · {r.sustituciones} sustituciones · "
+              f"{'verificación OK' if r.correcto else 'PENDIENTES: ' + '; '.join(r.pendientes)}")
+    for s in exp.sugerencias:
+        print(f"POSIBLE COINCIDENCIA ({s.motivo}): {s.a.etiqueta} «{s.a.valor}» / {s.b.etiqueta} «{s.b.valor}»")
+    print(f"Tabla de consulta: {csv}")
+    return 0 if all(r.correcto for r in resultados) else 2
+
+
 def main() -> int:
+    if len(sys.argv) >= 3 and sys.argv[1] == "--expediente":
+        return _modo_expediente(sys.argv[2:])
     if len(sys.argv) >= 3 and sys.argv[1] == "--anonimizar":
         return _modo_sin_interfaz(sys.argv[2:])
 

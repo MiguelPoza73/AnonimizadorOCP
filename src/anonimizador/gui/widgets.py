@@ -69,7 +69,7 @@ class Pasos(QWidget):
 
 
 class ZonaSoltar(QFrame):
-    archivo = Signal(Path)
+    archivo = Signal(list)  # list[Path]: uno o varios PDF del mismo expediente
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -83,11 +83,12 @@ class ZonaSoltar(QFrame):
         icono = QLabel()
         icono.setPixmap(icono_pdf(72))
         icono.setAlignment(Qt.AlignCenter)
-        titulo = QLabel("Arrastra aquí la escritura en PDF")
+        titulo = QLabel("Arrastra aquí uno o varios PDF")
         titulo.setObjectName("zonaTitulo")
         titulo.setAlignment(Qt.AlignCenter)
         titulo.setWordWrap(True)
-        texto = QLabel("o selecciónala desde tu equipo")
+        texto = QLabel("o selecciónalos desde tu equipo. Varios documentos de la misma operación\n"
+                       "se anonimizan juntos: la misma persona tendrá la misma etiqueta en todos.")
         texto.setObjectName("zonaTexto")
         texto.setAlignment(Qt.AlignCenter)
         self.boton = QPushButton("Seleccionar PDF…")
@@ -123,13 +124,9 @@ class ZonaSoltar(QFrame):
         refrescar_estilo(self)
 
     @staticmethod
-    def _pdf_de(evento) -> Path | None:
+    def _pdf_de(evento) -> list[Path]:
         urls = evento.mimeData().urls() if evento.mimeData().hasUrls() else []
-        for u in urls:
-            ruta = Path(u.toLocalFile())
-            if ruta.suffix.lower() == ".pdf":
-                return ruta
-        return None
+        return [Path(u.toLocalFile()) for u in urls if Path(u.toLocalFile()).suffix.lower() == ".pdf"]
 
     def dragEnterEvent(self, e):  # noqa: N802
         if self._pdf_de(e):
@@ -141,9 +138,9 @@ class ZonaSoltar(QFrame):
 
     def dropEvent(self, e):  # noqa: N802
         self._resaltar(False)
-        ruta = self._pdf_de(e)
-        if ruta:
-            self.archivo.emit(ruta)
+        rutas = self._pdf_de(e)
+        if rutas:
+            self.archivo.emit(rutas)
 
 
 class _Ejecutor(QObject):
