@@ -1,4 +1,5 @@
-"""Ventana principal: 1 Cargar › 2 Revisar › 3 Guardar."""
+"""Ventana principal. Inicio: anonimizar PDF o restaurar un informe; cada modo tiene sus pasos
+1 Cargar › 2 Revisar › 3 Guardar."""
 from __future__ import annotations
 
 import os
@@ -22,6 +23,7 @@ from ..core.expediente import (Expediente, Sugerencia, analizar_expediente, anon
 from ..core.ocr import ocr_disponible
 from ..core.redactor import Resultado, anonimizar, ruta_salida_por_defecto
 from .iconos import icono_alerta, icono_app, icono_ok, qicon_app
+from .restaurar import RestaurarMixin
 from .widgets import Pasos, Tarjeta, ZonaSoltar, en_segundo_plano
 
 # Color de texto por categoría en la tabla.
@@ -35,7 +37,10 @@ COLORES = {
 _VARIOS = "__varios__"  # filtro: datos que aparecen en más de un documento
 
 
-class VentanaPrincipal(QMainWindow):
+class VentanaPrincipal(RestaurarMixin, QMainWindow):
+    # Páginas: anonimizar (0-2), inicio (3) y restaurar informe (4-6).
+    P_CARGAR, P_REVISAR, P_RESULTADO, P_INICIO, P_R_CARGAR, P_R_REVISAR, P_R_RESULTADO = range(7)
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Anonimizador de Escrituras")
@@ -46,6 +51,7 @@ class VentanaPrincipal(QMainWindow):
         self.resize(min(1140, int(pantalla.width() * 0.92)), min(780, int(pantalla.height() * 0.9)))
         self.ajustes = QSettings("AnonimizadorEscrituras", "Anonimizador")
         self.exp: Expediente | None = None
+        self.rest = None  # informe a restaurar
         self._hilo = None
 
         raiz = QWidget()
@@ -59,9 +65,14 @@ class VentanaPrincipal(QMainWindow):
         self.paginas.addWidget(self._pagina_cargar())
         self.paginas.addWidget(self._pagina_revisar())
         self.paginas.addWidget(self._pagina_resultado())
+        self.paginas.addWidget(self._pagina_inicio())
+        self.paginas.addWidget(self._pagina_r_cargar())
+        self.paginas.addWidget(self._pagina_r_revisar())
+        self.paginas.addWidget(self._pagina_r_resultado())
         capa.addWidget(self.paginas, 1)
         capa.addWidget(self._pie())
         self.setCentralWidget(raiz)
+        self._ir(self.P_INICIO)
 
     # ================================================================ estructura
     def _cabecera(self) -> QWidget:
@@ -104,9 +115,19 @@ class VentanaPrincipal(QMainWindow):
     # ---------------------------------------------------------------- página 1
     def _pagina_cargar(self) -> QWidget:
         w = QWidget()
-        c = QHBoxLayout(w)
-        c.setContentsMargins(32, 22, 32, 22)
+        vertical = QVBoxLayout(w)
+        vertical.setContentsMargins(32, 22, 32, 18)
+        vertical.setSpacing(14)
+        c = QHBoxLayout()
         c.setSpacing(18)
+        vertical.addLayout(c, 1)
+        abajo = QHBoxLayout()
+        inicio = QPushButton("←  Inicio")
+        inicio.setCursor(Qt.PointingHandCursor)
+        inicio.clicked.connect(lambda: self._ir(self.P_INICIO))
+        abajo.addWidget(inicio)
+        abajo.addStretch()
+        vertical.addLayout(abajo)
 
         tarjeta = Tarjeta("Documentos a anonimizar",
                           "Escrituras y hojas de cotejo en PDF, uno o varios de la misma operación. Las páginas "
@@ -374,7 +395,10 @@ class VentanaPrincipal(QMainWindow):
     # ================================================================ acciones
     def _ir(self, indice: int) -> None:
         self.paginas.setCurrentIndex(indice)
-        self.pasos.activar(indice)
+        self.pasos.setVisible(indice != self.P_INICIO)
+        paso = {self.P_R_CARGAR: 0, self.P_R_REVISAR: 1, self.P_R_RESULTADO: 2}.get(indice, indice)
+        if indice != self.P_INICIO:
+            self.pasos.activar(paso)
 
     def _elegir_pdf(self) -> None:
         carpeta = self.ajustes.value("ultima_carpeta", str(Path.home()))
@@ -753,10 +777,13 @@ class VentanaPrincipal(QMainWindow):
             "junto con los PDF anonimizados: quien tuviera ambos sabría de quién se habla.")
 
     def _abrir_carpeta(self) -> None:
+        self._mostrar_en_carpeta(self._salida)
+
+    def _mostrar_en_carpeta(self, ruta: Path) -> None:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(self._salida)])
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(ruta)])
         else:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._salida.parent)))
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(ruta.parent)))
 
     def _reiniciar(self) -> None:
         self.exp = None

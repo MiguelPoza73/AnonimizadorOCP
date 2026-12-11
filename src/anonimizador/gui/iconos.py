@@ -86,6 +86,48 @@ def icono_pdf(tam: int = 96) -> QPixmap:
     return pm
 
 
+WORD = QColor("#2B579A")
+VERDE = QColor("#2E9B5A")
+
+
+def icono_tipo(texto: str, color: QColor, tam: int = 80, lineas: str = "") -> QPixmap:
+    """Documento con su tipo en una banda (DOCX, CSV, PDF) y, dentro, líneas de texto:
+    "etiquetas" (con bloques de etiqueta), "datos" (restaurados, en verde) o "tabla"."""
+    pm, p = _lienzo(tam)
+    _documento(p, 22, 8, 56, 76, color, QColor("#FFFFFF"))
+    p.setPen(Qt.NoPen)
+    if lineas in ("etiquetas", "datos"):
+        resalte = AZUL if lineas == "etiquetas" else QColor("#7CC79A")
+        for i, (ancho, dato) in enumerate([(30, False), (18, True), (34, False), (22, True)]):
+            p.setBrush(resalte if dato else QColor("#B7C8DC"))
+            p.drawRoundedRect(QRectF(30, 22 + i * 7, ancho, 4 if dato else 3), 1.2, 1.2)
+    elif lineas == "tabla":
+        p.setPen(QPen(QColor("#B7C8DC"), 1.6))
+        for i in range(4):
+            p.drawLine(QPointF(30, 22 + i * 7), QPointF(66, 22 + i * 7))
+        p.drawLine(QPointF(44, 20), QPointF(44, 43))
+        p.setPen(Qt.NoPen)
+    p.setBrush(color)
+    p.drawRoundedRect(QRectF(10, 52, 56, 22), 4, 4)
+    p.setPen(QColor("#FFFFFF"))
+    f = p.font()
+    f.setPixelSize(13 if len(texto) > 3 else 14)
+    f.setBold(True)
+    p.setFont(f)
+    p.drawText(QRectF(10, 52, 56, 22), Qt.AlignCenter, texto)
+    p.end()
+    return pm
+
+
+def icono_flecha(tam: int = 34) -> QPixmap:
+    pm, p = _lienzo(tam)
+    p.setPen(QPen(QColor("#7F9CC0"), 8, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    p.drawLine(QPointF(18, 50), QPointF(78, 50))
+    p.drawPolyline([QPointF(58, 30), QPointF(80, 50), QPointF(58, 70)])
+    p.end()
+    return pm
+
+
 def icono_ok(tam: int = 96, color: QColor = QColor("#2E9B5A")) -> QPixmap:
     pm, p = _lienzo(tam)
     p.setPen(Qt.NoPen)

@@ -266,3 +266,28 @@ if __name__ == "__main__":
     destino = Path(args[0] if args else "escritura_ficticia.pdf")
     # --escaneada: la misma escritura, pero con las páginas como imágenes (para probar el OCR).
     print(crear_escritura_escaneada(destino) if "--escaneada" in sys.argv else crear_escritura(destino))
+
+
+def crear_informe(ruta: str | Path, parrafos: list[str | list[str]], encabezado: str = "",
+                  tabla: list[list[str]] | None = None) -> Path:
+    """Informe de Word (.docx) como el que escribiría la IA. Un párrafo dado como lista se escribe en
+    varios fragmentos (runs), como hace Word al editar: ["Comparece [PERS", "ONA 1]"]. Los fragmentos
+    que empiezan por ** van en negrita."""
+    import docx  # python-docx: solo para las pruebas
+
+    d = docx.Document()
+    if encabezado:
+        d.sections[0].header.paragraphs[0].text = encabezado
+    for p in parrafos:
+        par = d.add_paragraph()
+        for trozo in ([p] if isinstance(p, str) else p):
+            run = par.add_run(trozo.removeprefix("**"))
+            run.bold = trozo.startswith("**")
+    if tabla:
+        t = d.add_table(rows=len(tabla), cols=len(tabla[0]))
+        for i, fila in enumerate(tabla):
+            for j, celda in enumerate(fila):
+                t.cell(i, j).text = celda
+    ruta = Path(ruta)
+    d.save(ruta)
+    return ruta

@@ -66,6 +66,15 @@ jobs:
           # La misma persona y el mismo notario llevan la misma etiqueta en los dos documentos.
           python -c "import pymupdf, sys, os; ts = [''.join(p.get_text() for p in pymupdf.open('exp_out/' + f)) for f in ('escritura_anonimizado.pdf', 'hoja_cotejo_anonimizado.pdf')]; ok = all('[PERSONA 1]' in t and '[NOTARIO 1]' in t and 'Ficticio' not in t for t in ts) and os.path.exists('exp_out/expediente_correspondencias.csv'); sys.exit(0 if ok else 'El .exe no ha anonimizado el expediente con etiquetas comunes')"
 
+      - name: Prueba de humo de restaurar un informe de Word
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tests'); from generar_fixtures import crear_informe; crear_informe('informe.docx', ['Comparece [PERSONA 1] ante [NOTARIO 1].', ['Firma ', '**[PERS', '**ONA 1]', '.']])"
+          $p = Start-Process dist/AnonimizadorEscrituras.exe -ArgumentList "--restaurar","informe.docx","exp_out/expediente_correspondencias.csv","informe_restaurado.docx" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode) al restaurar el informe" }
+          # El informe restaurado tiene los nombres reales (con mayúscula inicial) y ninguna etiqueta.
+          python -c "import sys, docx; t = '\n'.join(p.text for p in docx.Document('informe_restaurado.docx').paragraphs); ok = 'Juan Ejemplo Pruebas' in t and 'Alberto Ficticio Notarial' in t and '[' not in t; sys.exit(0 if ok else 'El .exe no ha restaurado el informe: ' + t)"
+
       - name: Empaquetar en .zip (Chrome bloquea menos los .zip que los .exe sin firmar)
         shell: pwsh
         run: Compress-Archive -Path dist/AnonimizadorEscrituras.exe -DestinationPath dist/AnonimizadorEscrituras.zip
