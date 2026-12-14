@@ -87,7 +87,7 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         textos.setSpacing(0)
         t = QLabel("Anonimizador de Escrituras")
         t.setObjectName("titulo")
-        s = QLabel("Protección de datos personales en escrituras notariales")
+        s = QLabel("Protección de datos personales en documentos notariales e informes")
         s.setObjectName("subtitulo")
         textos.addStretch()
         textos.addWidget(t)
@@ -130,7 +130,7 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         vertical.addLayout(abajo)
 
         tarjeta = Tarjeta("Documentos a anonimizar",
-                          "Escrituras y hojas de cotejo en PDF, uno o varios de la misma operación. Las páginas "
+                          "Escrituras, hojas de cotejo e informes en PDF, uno o varios de la misma operación. Las páginas "
                           "escaneadas se leen por OCR (reconocimiento de texto en la imagen), en el propio equipo.")
         self.zona = ZonaSoltar()
         self.zona.boton.clicked.connect(self._elegir_pdf)

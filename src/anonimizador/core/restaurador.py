@@ -1,6 +1,6 @@
 """Restaurar un informe: las etiquetas de un Word (.docx) vuelven a ser los datos reales.
 
-El informe lo escribe una IA a partir de los PDF anonimizados, así que contiene las mismas
+El informe se escribe a partir de los PDF anonimizados, así que contiene las mismas
 etiquetas ([PERSONA 1], [NOTARIO 1], [*3]…). La tabla de consulta (.csv) que se guardó al
 anonimizar dice qué dato hay detrás de cada una. Se crea una copia del Word con los datos
 reales; el informe original no se modifica.
@@ -220,7 +220,7 @@ class Restauracion:
 
     @property
     def avisos(self) -> list[str]:
-        avisos = [f"{f.etiqueta} no está en la tabla de consulta (la IA pudo inventarla o la tabla es de otro "
+        avisos = [f"{f.etiqueta} no está en la tabla de consulta (puede estar mal escrita o la tabla es de otro "
                   "documento): se deja tal cual, resaltada en amarillo." for f in self.desconocidas]
         return avisos + self.sin_corchetes
 

@@ -45,20 +45,20 @@ class RestaurarMixin:
         fila.setSpacing(24)
         anonimizar = TarjetaOpcion(
             "Anonimizar documentos",
-            "Quita los datos personales de escrituras y hojas de cotejo antes de pasarlas a la IA.",
-            ["Uno o varios PDF de la misma operación",
+            "Quita los datos personales de escrituras, hojas de cotejo e informes antes de compartirlos.",
+            ["Uno o varios PDF de la misma operación (también informes)",
              "Cada dato se sustituye por su etiqueta: [PERSONA 1], [DNI 1]…",
              "Guarda la tabla de consulta (.csv) para restaurar después"],
-            [("Escritura", icono_pdf(78)), ("→", None), ("Anonimizado", icono_tipo("PDF", AZUL, 78, "etiquetas")),
+            [("Documento", icono_pdf(78)), ("→", None), ("Anonimizado", icono_tipo("PDF", AZUL, 78, "etiquetas")),
              ("+", None), ("Tabla de consulta", icono_tipo("CSV", VERDE, 78, "tabla"))],
             "Anonimizar PDF  →")
         restaurar_ = TarjetaOpcion(
             "Restaurar informe",
-            "Devuelve los datos reales a un informe hecho por la IA con las etiquetas del documento anonimizado.",
+            "Devuelve los datos reales a un informe en Word escrito con las etiquetas del documento anonimizado.",
             ["Informe en Word (.docx) + la tabla de consulta (.csv)",
              "[PERSONA 1] vuelve a ser el nombre real de la persona",
              "Crea una copia: el informe original no se modifica"],
-            [("Informe IA", icono_tipo("DOCX", WORD, 78, "etiquetas")), ("+", None),
+            [("Informe .docx", icono_tipo("DOCX", WORD, 78, "etiquetas")), ("+", None),
              ("Tabla de consulta", icono_tipo("CSV", VERDE, 78, "tabla")), ("→", None),
              ("Restaurado", icono_tipo("DOCX", WORD, 78, "datos"))],
             "Restaurar informe  →")
@@ -77,10 +77,10 @@ class RestaurarMixin:
         c.setSpacing(18)
 
         izq = Tarjeta("Archivos para restaurar",
-                      "El informe que ha hecho la IA y la tabla de consulta que guardaste al anonimizar los "
+                      "Añade el informe a restaurar y la tabla de consulta que guardaste al anonimizar los "
                       "documentos en los que se basa.")
         izq.capa.addSpacing(4)
-        self.z_informe = ZonaArchivo(1, "Informe de la IA (.docx)",
+        self.z_informe = ZonaArchivo(1, "Informe en .docx",
                                      "Arrastra aquí el informe en Word con las etiquetas ([PERSONA 1], [NOTARIO 1]…).",
                                      (".docx", ".doc"), icono_tipo("DOCX", WORD, 56, "etiquetas"),
                                      "Seleccionar informe…")

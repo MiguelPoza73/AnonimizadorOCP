@@ -109,11 +109,11 @@ class Expediente:
 
     @property
     def codigos(self) -> list[str]:
-        """Código corto de cada documento: E1, E2… las escrituras y HC1, HC2… las hojas de cotejo."""
+        """Código corto de cada documento: E1, E2… las escrituras, HC1… las hojas de cotejo e I1… los informes."""
         cuenta: Counter[str] = Counter()
         codigos = []
         for a in self.documentos:
-            tipo = "HC" if a.formulario else "E"
+            tipo = "HC" if a.formulario else "I" if a.informe else "E"
             cuenta[tipo] += 1
             codigos.append(f"{tipo}{cuenta[tipo]}")
         return codigos

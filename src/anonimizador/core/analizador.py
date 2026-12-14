@@ -22,6 +22,7 @@ class Analisis:
     entidades: list[Entidad]
     avisos: list[str] = field(default_factory=list)
     formulario: bool = False  # hoja de cotejo u otro formulario
+    informe: bool = False  # informe del OCP (comunicación de operativa)
 
     @property
     def num_paginas(self) -> int:
@@ -81,6 +82,7 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
 
     hallazgos: list[Hallazgo] = []
     formulario = det.es_formulario(casillas)
+    informe = not formulario and det.es_informe(texto)
     if formulario:
         # Hoja de cotejo: cada casilla se decide por su rótulo; de los detectores
         # de texto solo se usan los de formato inequívoco (DNI, IBAN, catastro…).
@@ -90,6 +92,20 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
             "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas,
             "contacto": det.detectar_contacto, "fechas": det.detectar_fechas,
         }
+    elif informe:
+        # Informe del OCP: nombres en tablas y sin fórmulas notariales; detector propio.
+        propios = det.detectar_informe_nombres(texto)
+        hallazgos += propios
+        claves = {h.clave for h in propios if h.clave}
+        hallazgos += det.detectar_personas(texto, claves, cargos=False)  # los que llevan «Don»
+        otros = {
+            "documentos": det.detectar_documentos, "bancarios": det.detectar_bancarios,
+            "catastro": det.detectar_catastro, "matriculas": det.detectar_matriculas,
+            "sociedades": det.detectar_sociedades, "contacto": det.detectar_contacto,
+            "fechas": lambda d: det.detectar_fechas(d, nacimiento=True),
+        }
+        # Expedientes, referencias, lugares, webs, direcciones (filtrados por categoría más abajo).
+        hallazgos += det.detectar_informe_datos(texto)
     else:
         notario = det.detectar_notario(texto)
         hallazgos += notario
@@ -110,6 +126,10 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
         if progreso:
             progreso(30 + int(50 * (i + 1) / len(otros)))
     hallazgos = [h for h in hallazgos if h.categoria in categorias]
+    if informe:
+        # Los números de expediente (12 cifras) no son pasaportes aunque sigan a «Pasaporte».
+        hallazgos = [h for h in hallazgos if not (h.categoria == "documentos" and h.clave
+                                                  and re.fullmatch(r"D?\d{11,12}", h.clave))]
     if formulario:
         protegidos = det.rangos_protegidos(texto, casillas)
         hallazgos = [h for h in hallazgos if not any(h.ini < b and a < h.fin for a, b in protegidos)]
@@ -133,7 +153,7 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
                           "OCR: no se anonimizan. Revísalas manualmente.")
     if len(texto.texto.strip()) < 50:
         avisos.append("El PDF no contiene texto digital. Esta versión solo trata escrituras digitales.")
-    return Analisis(ruta, texto, entidades, avisos, formulario)
+    return Analisis(ruta, texto, entidades, avisos, formulario, informe)
 
 
 def _lista(paginas: list[int]) -> str:

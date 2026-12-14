@@ -66,6 +66,14 @@ jobs:
           # La misma persona y el mismo notario llevan la misma etiqueta en los dos documentos.
           python -c "import pymupdf, sys, os; ts = [''.join(p.get_text() for p in pymupdf.open('exp_out/' + f)) for f in ('escritura_anonimizado.pdf', 'hoja_cotejo_anonimizado.pdf')]; ok = all('[PERSONA 1]' in t and '[NOTARIO 1]' in t and 'Ficticio' not in t for t in ts) and os.path.exists('exp_out/expediente_correspondencias.csv'); sys.exit(0 if ok else 'El .exe no ha anonimizado el expediente con etiquetas comunes')"
 
+      - name: Prueba de humo de un informe del OCP (tablas sin bordes y nombres partidos)
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tests'); from generar_fixtures import crear_informe_ocp; crear_informe_ocp('informe_ocp.pdf')"
+          $p = Start-Process dist/AnonimizadorEscrituras.exe -ArgumentList "--anonimizar","informe_ocp.pdf","informe_ocp_out.pdf" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El .exe terminó con código $($p.ExitCode) con el informe" }
+          python -c "import pymupdf, sys; t = ' '.join(''.join(p.get_text() for p in pymupdf.open('informe_ocp_out.pdf')).split()); quedan = [s for s in ('Ejemplo', 'INVENTADO', 'ACME', 'Falsete', 'Supuesta', '993099990001', 'Luxemburgo') if s in t]; ok = not quedan and '[PERSONA 1]' in t and 'Titular Real' in t; sys.exit(0 if ok else 'El .exe no ha anonimizado el informe: %s' % quedan)"
+
       - name: Prueba de humo de restaurar un informe de Word
         shell: pwsh
         run: |

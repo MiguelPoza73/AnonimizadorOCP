@@ -1,14 +1,14 @@
 # Anonimizador de Escrituras Notariales
 
 Aplicación de escritorio para Windows que recibe **uno o varios documentos** en PDF (escrituras notariales,
-hojas de cotejo) y devuelve **los mismos PDF anonimizados**. Los datos sensibles se **eliminan realmente del
+hojas de cotejo e informes del OCP) y devuelve **los mismos PDF anonimizados**. Los datos sensibles se **eliminan realmente del
 archivo** (no se tapan con un recuadro) y en su lugar aparece una etiqueta. Si se cargan varios documentos de
 una misma operación, el programa **relaciona los datos entre ellos**: la misma persona, sociedad, documento
 de identidad o dirección lleva **la misma etiqueta en todos los documentos**.
 
-Después, cuando la IA devuelve un **informe en Word** escrito con esas etiquetas, la misma aplicación lo
-**restaura**: cambia cada `[PERSONA 1]`, `[NOTARIO 1]`… por el dato real usando la tabla de consulta que se
-guardó al anonimizar. Ver [Restaurar un informe de la IA](#restaurar-un-informe-de-la-ia).
+Después, un **informe en Word** escrito con esas etiquetas se puede **restaurar** con la misma aplicación:
+cambia cada `[PERSONA 1]`, `[NOTARIO 1]`… por el dato real usando la tabla de consulta que se guardó al
+anonimizar. Ver [Restaurar un informe](#restaurar-un-informe).
 
 Todo el proceso se hace en el propio equipo: la aplicación no se conecta a internet.
 
@@ -27,7 +27,9 @@ Todo el proceso se hace en el propio equipo: la aplicación no se conecta a inte
 | Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO 1]`, `[TOMO 1]`, `[FINCA Nº 1]`, `[Nº PROTOCOLO 1]`… |
 | Códigos de la hoja de cotejo | `[CUV 1]`, `[CÓDIGO NOTARÍA 1]` |
 | Fechas (en número o en letra) | `[FECHA 1]`, `[FECHA 2]`… |
-| Matrículas, teléfonos, correos electrónicos | `[MATRÍCULA 1]`, `[TELÉFONO 1]`, `[EMAIL 1]` |
+| Matrículas, teléfonos, correos electrónicos, páginas web | `[MATRÍCULA 1]`, `[TELÉFONO 1]`, `[EMAIL 1]`, `[WEB 1]` |
+| Informes: números de expediente, asunto y referencia | `[EXPEDIENTE 1]`, `[Nº ASUNTO 1]`, `[REFERENCIA 1]` |
+| Informes: países, regiones y ciudades | `[LUGAR 1]` |
 | Copias de documentos de identidad escaneadas | `[COPIA DE DOCUMENTO DE IDENTIDAD 1]` (página entera) |
 
 **Cada dato tiene su propia etiqueta** `[TIPO n]`, numerada por orden de aparición, y ningún otro dato la
@@ -36,7 +38,7 @@ su número de persona (`[DNI PERSONA 1]` es el DNI de `[PERSONA 1]`). Cuando la 
 pequeño del PDF (una casilla de la hoja de cotejo, un folio), se escribe una abreviatura también única,
 `[*1]`, `[*2]`…, que aparece en la tabla de consulta junto a su etiqueta.
 
-**Se conservan a propósito:** las fechas de nacimiento, las fechas y números de leyes y sentencias citadas,
+**Se conservan a propósito:** las fechas de nacimiento (salvo en los informes), las fechas y números de leyes y sentencias citadas,
 los importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
 
 El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
@@ -88,7 +90,7 @@ Cada opción tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
 flowchart LR
     A["PDF originales"] -->|"Anonimizar"| B["PDF anonimizados"]
     A -->|"Anonimizar"| C["Tabla de consulta (.csv)<br/>se guarda aparte"]
-    B --> D["IA: informe en Word<br/>con [PERSONA 1], [NOTARIO 1]…"]
+    B --> D["Informe en Word<br/>con [PERSONA 1], [NOTARIO 1]…"]
     D -->|"Restaurar"| E["Informe con los datos reales"]
     C -->|"Restaurar"| E
 ```
@@ -160,8 +162,8 @@ arrástralos todos a la vez**. Se anonimizan juntos y el mismo dato lleva la mis
 si Juan Benito Gutiérrez es `[PERSONA 1]` en la escritura, también es `[PERSONA 1]` en la hoja de cotejo,
 aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repiten en todo el expediente.
 
-- **Códigos de documento.** Cada documento recibe un código corto: `E1`, `E2`… las escrituras y `HC1`,
-  `HC2`… las hojas de cotejo. Encima de la tabla se muestra a qué archivo corresponde cada código.
+- **Códigos de documento.** Cada documento recibe un código corto: `E1`, `E2`… las escrituras, `HC1`,
+  `HC2`… las hojas de cotejo e `I1`, `I2`… los informes. Encima de la tabla se muestra a qué archivo corresponde cada código.
 - **Revisar.** La tabla es una sola para todo el expediente. La columna *Documentos* indica en cuáles
   aparece cada dato (`E1 · HC1`, en negrita si está en más de uno) y *Páginas*, dónde (`E1: 1-3 · HC1: 1`).
   El filtro *En varios documentos* muestra solo los datos repetidos entre documentos.
@@ -176,9 +178,36 @@ aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repit
 
 Con un solo documento todo funciona exactamente igual que antes.
 
-### Restaurar un informe de la IA
+### Informes del OCP (comunicación de operativa)
 
-Cuando la IA devuelve un informe en Word (`.docx`) escrito con las etiquetas de los PDF anonimizados, la
+Los informes finales («Comunicación de operativa») se anonimizan igual que las escrituras: basta con
+cargarlos. El programa los reconoce solo y aplica reglas propias, porque en ellos los nombres no van
+precedidos de «Don» ni de fórmulas notariales:
+
+- **Tablas.** Intervinientes, personas relacionadas («- Representante: NOMBRE»), relación de documentos
+  («Informe de actividad para NOMBRE»), expedientes relacionados («Relacionado a través de NOMBRE, con
+  NIF») y personas por las que ha preguntado el SEPBLAC. Si un nombre no cabe en su celda y sigue en la
+  línea de abajo (o dos más abajo), se reconoce por la columna y se tapa entero.
+- **Notarios.** La lista inicial, «del Notario…», «D/.Dña…» y el nombre del archivo «Notario_…», aunque
+  esté partido o recortado.
+- **Texto corrido.** Personas que empiezan por un nombre de pila («Leopoldo…», «Ignacio…»), sus formas
+  cortas («Alejandro Betancourt», el primer apellido suelto) y sociedades por su forma (Corp, Ltd, Bank,
+  Group, Investments…). Todas las formas de una misma persona o sociedad comparten etiqueta.
+- **Expedientes y referencias:** `[EXPEDIENTE 1]` (12 cifras o D + 11 cifras), `[Nº ASUNTO 1]`,
+  `[REFERENCIA 1]`, número de protocolo, pasaportes sueltos y páginas web.
+- **Lugares:** `[LUGAR 1]` para países, comunidades y ciudades (Luxemburgo, Barbados, Comunidad de
+  Madrid…) y lo que sigue a «residentes en», «constituida en», «domiciliada en»… España no se tapa. Si no
+  quieres tapar los lugares, desmarca la categoría *Lugares*.
+- **Dirección bajo la firma** y **fechas de nacimiento** (en los informes sí se tapan).
+- **Se conservan** los rótulos de las tablas (Representante, Titular Real, Socios…), las leyes y órdenes
+  citadas, y las instituciones (SEPBLAC, Banco de España, Policía Nacional, Consejo General del Notariado).
+
+Revisa siempre la tabla antes de generar: en el texto libre puede quedar algún nombre poco habitual que
+no siga ninguna de estas pautas; se añade con *Añadir término*.
+
+### Restaurar un informe
+
+Un informe en Word (`.docx`) escrito con las etiquetas de los PDF anonimizados se puede restaurar: la
 aplicación lo restaura: cada etiqueta vuelve a ser el dato real. En la pantalla de inicio, pulsa
 **Restaurar informe**.
 
@@ -196,9 +225,9 @@ Cómo se escribe cada dato:
 - **Nombres y lugares con mayúscula inicial**: "VADIM SKOSYRSKIY LAPTEV" se escribe "Vadim Skosyrskiy
   Laptev"; "GASDA INVERSIONES, S.L.", "Gasda Inversiones, S.L.". Los DNI, IBAN, fechas y números quedan
   tal cual. Si un dato aparecía de varias formas, se usa la más completa.
-- **La IA puede variar las etiquetas** (`[Persona 1]`, `[ PERSONA 1 ]`, `[NOTARIA 1]` sin tilde): se
+- **Etiquetas escritas de otra forma** (`[Persona 1]`, `[ PERSONA 1 ]`, `[NOTARIA 1]` sin tilde): se
   reconocen igual. También las abreviaturas `[*3]`.
-- **Etiquetas que no están en la tabla** (por ejemplo, una `[PERSONA 9]` inventada por la IA o una tabla de
+- **Etiquetas que no están en la tabla** (por ejemplo, una `[PERSONA 9]` mal escrita o una tabla de
   otro documento): se dejan tal cual, resaltadas en amarillo, y se avisa.
 - **Etiquetas sin corchetes** ("la persona 2"): no se sustituyen, porque podrían ser texto normal; se
   avisa para revisarlas.
@@ -290,6 +319,12 @@ formulario:
   adquisición, Vendedor/Comprador/Acreedor/Deudor/Hipotecante/Poderdante/Apoderado/Nombre/Razón social,
   documento, CP, nombre de vía, número, planta, puerta, municipio, provincia, datos registrales… Se
   conservan los rótulos, el tipo de vía, la nacionalidad, los importes y la fecha de nacimiento.
+- **Informes del OCP** (`core/detectores/informe.py`): se reconocen por «Comunicación de operativa». Las
+  tablas no tienen bordes, así que las columnas se deducen de la posición (x) de cada trozo de texto: un
+  nombre que sigue en la línea de abajo de su misma celda (alineada a la izquierda o centrada) se une al
+  de arriba, salvo que esa línea sea otra fila (lleva un tipo de interviniente) o, en las tablas, la
+  palabra hubiera cabido arriba. Los nombres sin «Don» se reconocen por su posición, por ir en
+  mayúsculas, por empezar por un nombre de pila (`detectores/listas.py`) o por la forma de la sociedad.
 
 Los huecos de plantilla (`*`, "la calle *") se descartan.
 
@@ -404,7 +439,7 @@ y, para restaurar un informe, `AnonimizadorEscrituras.exe --restaurar informe.do
 src/anonimizador/
   core/documento.py      Texto del PDF con la posición de cada carácter (tolera texto justificado palabra a palabra)
   core/detectores/       Reglas por tipo de dato (personas, fechas, identificadores, registro…)
-                         y formulario.py para las hojas de cotejo
+                         formulario.py para las hojas de cotejo e informe.py para los informes del OCP
   core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
   core/correspondencias.py  Tabla de consulta etiqueta → dato real y exportación a CSV
   core/expediente.py     Varios documentos: búsqueda cruzada, vínculos entre documentos y numeración común

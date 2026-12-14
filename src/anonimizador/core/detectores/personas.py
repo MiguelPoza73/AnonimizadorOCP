@@ -126,8 +126,10 @@ def detectar_notario(doc: TextoDocumento) -> list[Hallazgo]:
     return res
 
 
-def detectar_personas(doc: TextoDocumento, excluir: set[str]) -> list[Hallazgo]:
-    """`excluir`: claves plegadas de nombres ya identificados (p. ej. el notario)."""
+def detectar_personas(doc: TextoDocumento, excluir: set[str], cargos: bool = True) -> list[Hallazgo]:
+    """`excluir`: claves plegadas de nombres ya identificados (p. ej. el notario).
+    `cargos`: buscar también nombres tras «administrador», «representante»… (no en los informes,
+    donde esas palabras son rótulos de tabla: «Representante, Titular Real: …»)."""
     texto = doc.texto
     res: list[Hallazgo] = []
     vistos: set[str] = set(excluir)
@@ -141,8 +143,9 @@ def detectar_personas(doc: TextoDocumento, excluir: set[str]) -> list[Hallazgo]:
     # Resto de personas con tratamiento (Don/Doña…) en todo el documento, y
     # administradores y representantes, que a menudo se citan sin tratamiento.
     candidatos = [(m, False) for m in _RE_PERSONA.finditer(texto)]
-    candidatos += [(m, True) for m in _RE_CARGO.finditer(texto)]
-    candidatos += [(m, True) for m in _RE_COLINDANTE.finditer(texto)]
+    if cargos:
+        candidatos += [(m, True) for m in _RE_CARGO.finditer(texto)]
+        candidatos += [(m, True) for m in _RE_COLINDANTE.finditer(texto)]
     for m, por_cargo in sorted(candidatos, key=lambda c: c[0].start("n")):
         ini, fin = limpiar_nombre(texto, m.start("n"), m.end("n"))
         if fin <= ini or not _nombre_valido(texto[ini:fin]):
