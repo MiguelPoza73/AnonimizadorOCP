@@ -228,7 +228,7 @@ def crear_anexos_escaneados(ruta: str | Path) -> Path:
             "Hotario: ALBERTO FICTICIO NOTARIAL", "Localizacion: CALLE INVENTADA 12",
             "08022 BARCELONA", "Fax 932111222", "Comentarios: (Ninguno)"])
     pagina(["INFORMACION REGISTRAL", "Codigo Registro: 08123", "TITULARIDAD",
-            "OTRO TITULAR FICTICIO 87654321X", "CALLE FALSA 1 BARCELONA", "CARGAS PROPIAS",
+            "Apellidos Nombre / Razon social NIF Derecho", "FALSO PRUEBA ROBERTO 87654321X", "CALLE FALSA 1 BARCELONA", "CARGAS PROPIAS",
             "No hay cargas registradas"])
     cheque = doc.new_page(width=596, height=842)
     for k, linea in enumerate(["Banco Inventado, S.A.     Cheque Bancario", "Paguese por este cheque a:",

@@ -276,7 +276,7 @@ certificaciones catastrales, consultas, cheques) y el OCR comete errores, así q
 |---|---|
 | Copia de DNI, NIE, permiso de residencia o pasaporte (zona `<<<` o rótulos como *PERMISO DE RESIDENCIA*, *PASSPORT*) | Se tapa la página entera, foto incluida: `[COPIA DE DOCUMENTO DE IDENTIDAD]` |
 | Fichas *Rótulo: valor* (`Titular:`, `Documento:`, `Notario:`, `Localización:`, `Fdo:`…) | Se reconoce el rótulo aunque el OCR lo lea mal ("Hotárió" = Notario) y se tapa el valor |
-| Bloques de titularidad del Catastro o del Registro | Se tapan las líneas que siguen a *Titularidad* hasta la siguiente sección |
+| Bloques de titularidad del Catastro o del Registro | En las líneas que siguen a *Titularidad* se tapan los nombres (`[PERSONA n]`, uniendo las lecturas parecidas del OCR) y los domicilios con código postal; los rótulos de la tabla y la basura del OCR se dejan |
 | Nombres ya conocidos escritos de otra forma ("FROLOV Vitaly", "KARDO, HEDATI") | Se busca cada nombre y apellido por separado, en cualquier orden y con uno o dos caracteres mal leídos |
 | Hojas escaneadas en horizontal (cheques) | Si al derecho apenas salen palabras reales, se lee la página girada y la etiqueta se escribe en la dirección del texto |
 | Números de cuenta mal leídos | Cualquier secuencia de 10 cifras o más se tapa |

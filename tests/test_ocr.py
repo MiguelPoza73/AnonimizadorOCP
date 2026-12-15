@@ -120,8 +120,14 @@ def test_ficha_con_rotulos_mal_leidos(anexos):
 
 
 def test_bloque_de_titularidad(anexos):
-    _, _, leido = anexos
-    assert "otro titular" not in _texto_pagina(leido, 6)
+    a, _, leido = anexos
+    pagina = _texto_pagina(leido, 6)
+    for dato in ("falso", "prueba", "roberto", "87654321x"):
+        assert dato not in pagina, dato
+    assert "[persona" in pagina
+    # Solo el nombre, como [PERSONA n]; ni etiqueta [TITULAR] ni los rótulos de la tabla.
+    assert not any("TITULAR" in e.etiqueta for e in a.entidades)
+    assert "apellidosnombre/razonsocial" in pagina
 
 
 def test_cheque_girado(anexos):

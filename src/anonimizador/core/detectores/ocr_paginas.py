@@ -14,6 +14,7 @@ from difflib import SequenceMatcher
 from ..documento import TextoDocumento, plegar
 from ..entidades import Entidad, Hallazgo
 from .identificadores import compactar, tipo_documento
+from .listas import LUGARES
 from .registro import _FORMA
 
 
@@ -259,10 +260,28 @@ _FIN_BLOQUE = ["construccion", "parcela", "cargas", "datos descriptivos", "datos
                "informacion de recepcion", "asientos pendientes"]
 
 
+# Palabras de la tabla de titularidad que no son nombres (se comparan con tolerancia a errores del OCR).
+_NO_NOMBRE_TITULAR = ["nota", "simple", "informativa", "finca", "registro", "registral", "titular",
+                      "titularidad", "titulares", "herederos", "derecho", "domicilio", "apellidos", "nombre",
+                      "razon", "social", "tomo", "libro", "folio", "alta", "propiedad", "pleno", "dominio",
+                      "cargas", "notaria", "principal", "datos", "porcentaje", "participacion", "usufructo",
+                      "nuda", "privativo", "ganancial", "inscripcion", "calle", "avenida", "plaza", "parcela"]
+_MAYUS_OCR = r"(?<![\w\-])[A-ZÁÉÍÓÚÑÜ][A-ZÁÉÍÓÚÑÜ\-]{2,}(?![\w])"
+_RE_PALABRAS_MAYUS = re.compile(rf"{_MAYUS_OCR}(?:[ \t]+{_MAYUS_OCR})+")
+
+
+def _es_palabra_de_tabla(palabra: str) -> bool:
+    n = _normalizar(palabra)
+    return any(_parecido(n, p) >= 0.8 for p in _NO_NOMBRE_TITULAR) or n in LUGARES
+
+
 def detectar_bloques_titularidad(texto: TextoDocumento) -> list[Hallazgo]:
-    """Tras "Titularidad" (Catastro, nota registral) se tapan las líneas siguientes, que
-    suelen ser una tabla con nombre, NIF y domicilio que el OCR lee desordenada."""
+    """Tras "Titularidad" (Catastro, nota registral) viene una tabla con nombre, NIF y domicilio
+    que el OCR lee desordenada. De cada línea se toma solo el nombre (palabras en mayúsculas
+    que no son rótulos de la tabla) como [PERSONA n]; los NIF y domicilios los tapan sus propias
+    reglas y el resto (basura del OCR, rótulos) se deja como está."""
     res: list[Hallazgo] = []
+    vistos: list[tuple[str, str, str]] = []  # (normalizado, clave, valor): agrupa lecturas parecidas
     for _pag, (pa, pb) in rangos_paginas_ocr(texto).items():
         lineas = _lineas(texto, pa, pb)
         for k, (a, b) in enumerate(lineas):
@@ -280,10 +299,42 @@ def detectar_bloques_titularidad(texto: TextoDocumento) -> list[Hallazgo]:
                     break  # una línea "Rótulo: valor": la tratan las reglas de rótulos
                 if any(_parecido(n, _normalizar(e)) >= 0.8 for e in _ENCABEZADO_TITULAR):
                     continue  # otro encabezado ("TITULARIDAD" seguido de "Datos titular")
-                if re.search(r"[A-Za-z0-9]{2,}", sig):
-                    res.append(Hallazgo("personas", sa, sb, "[TITULAR {n}]", f"titular:{sa}",
+                h = _nombre_en_linea(texto, sa, sb, vistos)
+                if h is not None:
+                    res.append(h)
+                elif re.search(r"(?<!\d)\d{5}(?!\d)", sig):
+                    # Domicilio del titular (con código postal), aunque el OCR lo lea mal.
+                    x, y = sa + len(sig) - len(sig.lstrip()), sb - (len(sig) - len(sig.rstrip()))
+                    res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
                                         valor=" ".join(sig.split()), propagar=False))
     return res
+
+
+def _nombre_en_linea(texto: TextoDocumento, a: int, b: int, vistos: list) -> Hallazgo | None:
+    """Primer grupo de 2 o más palabras en mayúsculas de la línea que no son rótulos."""
+    for m in _RE_PALABRAS_MAYUS.finditer(texto.texto, a, b):
+        palabras = list(re.finditer(r"\S+", m.group()))
+        if any(_es_palabra_de_tabla(p.group()) for p in palabras):
+            # Quedarse con el tramo inicial de palabras válidas ("BARRANCO FERNANDEZ FRANCISCA HEREDEROS").
+            validas = []
+            for p in palabras:
+                if _es_palabra_de_tabla(p.group()):
+                    break
+                validas.append(p)
+            if len(validas) < 2:
+                continue
+            palabras = validas
+        ini, fin = m.start() + palabras[0].start(), m.start() + palabras[-1].end()
+        valor = " ".join(texto.texto[ini:fin].split())
+        norm = _normalizar(valor)
+        if len(norm) < 8:
+            continue
+        previo = next((v for v in vistos if _parecido(norm, v[0]) >= 0.8), None)
+        if previo is None:
+            previo = (norm, plegar(valor), valor)
+            vistos.append(previo)
+        return Hallazgo("personas", ini, fin, "[PERSONA {n}]", previo[1], valor=previo[2], propagar=False)
+    return None
 
 
 _CIFRAS_LARGAS = re.compile(r"(?<![\dA-Za-z])\d{10,}(?!\d)")
