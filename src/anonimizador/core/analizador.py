@@ -126,6 +126,13 @@ def analizar(ruta: str | Path, categorias: set[str] | None = None, progreso=None
         if progreso:
             progreso(30 + int(50 * (i + 1) / len(otros)))
     hallazgos = [h for h in hallazgos if h.categoria in categorias]
+    if texto.membrete:
+        # Membrete de la primera página: cada línea es un dato distinto (nombre, dirección, teléfono, web);
+        # un hallazgo que junte varias líneas no vale (lo tapan línea a línea las reglas del membrete).
+        def junta_lineas(h: Hallazgo) -> bool:
+            return any(h.ini < b and a < h.fin for a, b in texto.membrete) and \
+                not any(a <= h.ini and h.fin <= b for a, b in texto.membrete)
+        hallazgos = [h for h in hallazgos if not junta_lineas(h)]
     if informe:
         # Los números de expediente (12 cifras) no son pasaportes aunque sigan a «Pasaporte».
         hallazgos = [h for h in hallazgos if not (h.categoria == "documentos" and h.clave
@@ -181,6 +188,8 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
             ent.etiqueta, ent.persona = h.etiqueta, h.persona  # p. ej. "[DNI {persona}]" frente a "[DNI {n}]"
         ent.ocurrencias.append((h.ini, h.fin))
     entidades = list(grupos.values())
+    # Lecturas distintas del mismo dato en las páginas OCR: una sola entidad.
+    entidades = det.unir_lecturas_ocr(texto, entidades)
 
     # 2) Una misma cifra/nombre detectado en dos categorías: se queda la prioritaria.
     por_valor: dict[str, Entidad] = {}

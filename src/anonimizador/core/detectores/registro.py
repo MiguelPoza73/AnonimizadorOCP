@@ -79,6 +79,9 @@ _NO_DENOMINACION = {
     "y", "e", "o", "u", "de", "del", "su", "sus", "dicha", "dicho", "citada", "citado", "referida",
     "domicilio", "cif", "nif", "inscrita", "constituida", "administrador", "apoderado", "esta", "este",
     "acreedor", "deudor", "vendedor", "comprador", "poderdante", "sujetos", "sujeto",
+    # rótulos de justificantes bancarios y certificaciones leídos por OCR
+    "titular", "titulares", "cuenta", "contrato", "iban", "ordenante", "beneficiario", "certificacion",
+    "catastral", "usuario",
 }
 _CONECTORES_SOC = {"de", "del", "la", "las", "los", "y", "e", "&", "i", "d'", "l'"}
 _TOKEN_SOC = re.compile(r"[A-ZÁÉÍÓÚÑÜÇ0-9&][\wÁÉÍÓÚÑÜÇáéíóúñüç&'’.\-]*$|&$")
@@ -106,6 +109,8 @@ def _denominacion_antes(t: str, fin: int) -> int:
             continue
         if pl in _NO_DENOMINACION or not _TOKEN_SOC.match(palabra) or _FORMA.fullmatch(palabra):
             break
+        if sum(c.isdigit() for c in palabra) >= 5:
+            break  # un NIF, una cuenta o un IBAN no forman parte del nombre
         # Fin de la frase anterior ("…A39000013. Vende PROMOCIONES…"), salvo iniciales ("J.P.").
         if palabra.endswith(".") and ini < fin and not re.fullmatch(r"(?:\w\.)+|\w{1,4}\.", palabra):
             break
@@ -128,7 +133,8 @@ def _forma_valida(t: str, m: re.Match) -> bool:
     f = m.group()
     if re.fullmatch(r"[A-Z]{2,3}", f):
         previo = t[max(0, m.start() - 40):m.start()]
-        return bool(re.search(r"[A-ZÁÉÍÓÚÑ0-9]{2,}\s*,?\s*$", previo))
+        # En la misma línea: "CERTIFICACIÓN CATASTRAL\nSL GOBIERNO…" (OCR) no es una sociedad.
+        return bool(re.search(r"[A-ZÁÉÍÓÚÑ0-9]{2,}[ \t]*,?[ \t]*$", previo))
     return True
 
 
@@ -192,10 +198,29 @@ def detectar_sociedades(doc: TextoDocumento) -> list[Hallazgo]:
             continue
         a, b = recortar(t, ini, m.end(), " \n,;:")
         res.append(_hallazgo_sociedad(t, a, b, nombre))
+    for m in _RE_ENTRECOMILLADA.finditer(t):
+        # "Nombre de la Sociedad SL", “NOMBRE” S.L., ““NOMBRE SL”: todo lo de dentro es la denominación
+        # (también los conectores en minúscula) y se tapa con las comillas y la forma jurídica.
+        nombre = " ".join(m.group("n").split()).strip(" ,")
+        forma = _FORMA_FINAL.search(nombre)
+        if forma is None and not m.group("f"):
+            continue
+        if forma is not None:
+            nombre = nombre[:forma.start()].strip(" ,")
+        if sum(c.isalpha() for c in nombre) < 2 or not nombre[:1].isupper():
+            continue
+        h = _hallazgo_sociedad(t, m.start(), m.end(), nombre)
+        h.valor = " ".join((m.group("n") + (m.group("f") or "")).split())  # sin las comillas
+        res.append(h)
     for m in _RE_BANCO.finditer(t):
         a, b = recortar(t, m.start("v"), m.end("v"), " \n,;:.")
         # Recortar palabras finales que no son del nombre ("el Banco Acreedor", "Banco X Que…").
         tokens = list(re.finditer(r"\S+", t[a:b]))
+        # "BANCO EJEMPLO SA A00000000": el nombre acaba en la forma jurídica; un NIF no es parte de él.
+        for k, tok in enumerate(tokens):
+            if k and (_FORMA.fullmatch(tok.group()) or re.search(r"\d", tok.group())):
+                tokens = tokens[:k + 1] if _FORMA.fullmatch(tok.group()) else tokens[:k]
+                break
         while tokens and plegar(tokens[-1].group().strip(".,")).lower() in _NO_DENOMINACION:
             tokens.pop()
         if not tokens:
@@ -208,6 +233,14 @@ def detectar_sociedades(doc: TextoDocumento) -> list[Hallazgo]:
             continue
         res.append(_hallazgo_sociedad(t, a, b, t[a:b]))
     return res
+
+
+# Denominación entre comillas, con la forma jurídica dentro o justo después de cerrarlas.
+_FORMA_FINAL = re.compile(r",?\s*(?:S\.?\s?L\.?(?:\s?[UL]\.?)?|S\.?\s?A\.?(?:\s?U\.?)?|SLU|SAU|SLL|SCP|SRL|"
+                          r"S\.?\s?COOP\.?|(?i:sociedad\s+(?:limitada|an[óo]nima)))$")
+_RE_ENTRECOMILLADA = re.compile(
+    r"[“«\"]+(?P<n>[A-ZÁÉÍÓÚÑÜÇ0-9](?:[^“”«»\"\n]|\n(?!\s*\n)){1,100}?)[”»\"]"
+    r"(?P<f>[ \t]*,?[ \t]*(?:S\.\s?L\.(?:\s?U\.)?|S\.\s?A\.(?:\s?U\.)?|SLU|SAU|SL|SA|S\.?L\.?U?|S\.?A\.?U?)(?![\w]))?")
 
 
 def _hallazgo_sociedad(t: str, a: int, b: int, nombre: str) -> Hallazgo:

@@ -110,3 +110,24 @@ def test_codigo_de_documento_en_un_expediente(tmp_path, escritura_ficticia):
     ruta = crear_informe_ocp(tmp_path / "informe.pdf")
     exp = analizar_expediente([escritura_ficticia, ruta])
     assert exp.codigos == ["E1", "I1"]
+
+
+def test_sociedad_entre_comillas(tmp_path):
+    """Sociedad citada entre comillas en el resumen del informe y, en otra línea, sin ellas."""
+    ruta = crear_informe_ocp(tmp_path / "informe.pdf")
+    with pymupdf.open(ruta) as doc:
+        p = doc[1]
+        p.insert_font(fontname="F0", fontbuffer=pymupdf.Font("cjk").buffer)
+        for k, t in enumerate(["Préstamo garantizado por “Inversiones de la Ribera del Sur” S.L. y por",
+                               "«Gestora del Valle, S.L.»; los fondos llegan a INVERSIONES DE LA RIBERA DEL SUR SL"]):
+            p.insert_text((40, 700 + 12 * k), t, fontname="F0", fontsize=8)
+        doc.save(tmp_path / "informe_comillas.pdf")
+    a = analizar(tmp_path / "informe_comillas.pdf", ocr=False)
+    assert a.informe
+    r = anonimizar(a, tmp_path / "informe_comillas_anon.pdf")
+    with pymupdf.open(r.ruta_salida) as doc:
+        salida = doc[1].get_text()
+    for dato in ("Inversiones", "INVERSIONES", "Ribera", "RIBERA", "Gestora", "Valle"):
+        assert dato not in salida, dato
+    ribera = [e for e in a.entidades if e.categoria == "sociedades" and e.clave == "inversiones de la ribera del sur"]
+    assert len(ribera) == 1 and len(ribera[0].ocurrencias) == 2

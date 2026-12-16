@@ -3,7 +3,7 @@ import pytest
 
 from anonimizador.core.analizador import analizar
 from anonimizador.core.detectores.identificadores import ccc_valido, cif_valido, dni_valido, iban_valido
-from anonimizador.core.documento import TextoDocumento
+from anonimizador.core.documento import TextoDocumento, plegar
 
 from conftest import PLANTILLA
 from generar_fixtures import crear_hoja_cotejo
@@ -225,3 +225,44 @@ def test_escritura_con_recuadros_blancos_no_es_hoja_de_cotejo(escritura_ficticia
     con_recuadros = analizar(ruta)
     assert [(e.valor, e.etiqueta) for e in con_recuadros.entidades] == \
            [(e.valor, e.etiqueta) for e in original.entidades]
+
+
+# Sociedades con el nombre entre comillas (forma jurídica dentro o fuera, comillas dobles o repetidas).
+COMILLAS = [
+    ('"Comercial del Norte de la Ribera SL"', "Comercial del Norte de la Ribera"),
+    ("«Hornos de la Vega, S.L.»", "Hornos de la Vega"),
+    ("“TALLERES DEL SUR DE LA MANCHA” S.L.", "TALLERES DEL SUR DE LA MANCHA"),
+    ("““ACEITES DE LA SIERRA SL”", "ACEITES DE LA SIERRA"),
+    ('""GRANJAS DEL VALLE SL"', "GRANJAS DEL VALLE"),
+    ("“PAPELERA DE LA COSTA SL”", "PAPELERA DE LA COSTA"),
+]
+
+
+def test_sociedades_entre_comillas(tmp_path):
+    texto = ("Comparece en nombre de {}, con CIF B00000001. Vende {} a {}.\nCede a {}, a {} y a {} sus derechos. "
+             "Firman también COMERCIAL DEL NORTE DE LA RIBERA, S.L., Talleres del Sur de la Mancha y "
+             "PAPELERA DE LA COSTA SL.").format(*(c for c, _ in COMILLAS))
+    # Las fuentes básicas del PDF no tienen comillas tipográficas: se usa una fuente que trae PyMuPDF.
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font(fontname="F0", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontname="F0", fontsize=10)
+    doc.save(tmp_path / "comillas.pdf")
+    a = analizar(tmp_path / "comillas.pdf")
+    t = a.texto
+    tapados = [(x, y, e) for x, y, e in a.ocurrencias_finales()]
+    for entre_comillas, nombre in COMILLAS:
+        # Se tapa entero: comillas, conectores en minúscula ("de la") y forma jurídica.
+        (ini, fin), = t.buscar(entre_comillas)
+        tapa = [e for x, y, e in tapados if x <= ini and fin <= y]
+        assert tapa and tapa[0].categoria == "sociedades", entre_comillas
+        # Con y sin comillas, con y sin forma jurídica: la misma etiqueta.
+        ent = tapa[0]
+        assert plegar(ent.clave) == plegar(nombre).lower()
+        assert "“" not in ent.valor and '"' not in ent.valor and "«" not in ent.valor
+    for suelto in ("COMERCIAL DEL NORTE DE LA RIBERA, S.L.", "Talleres del Sur de la Mancha", "PAPELERA DE LA COSTA SL"):
+        ini, fin = t.buscar(suelto)[-1]  # la aparición sin comillas (la última)
+        tapa = [e for x, y, e in tapados if x <= ini and fin <= y]
+        con_comillas = next(e for e in a.entidades if e.categoria == "sociedades"
+                            and plegar(e.clave) == plegar(suelto.split(",")[0].removesuffix(" SL")).lower())
+        assert tapa and tapa[0] is con_comillas, suelto

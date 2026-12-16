@@ -94,9 +94,10 @@ def _partir(parrafo: str, max_car: int) -> list[list[str]]:
     return lineas
 
 
-def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3) -> Path:
+def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3, y_inicio: float = 70) -> Path:
     """Como Ghostscript en las escrituras reales: cada palabra es un objeto de texto
-    independiente y la justificación se consigue repartiendo el espacio entre palabras."""
+    independiente y la justificación se consigue repartiendo el espacio entre palabras.
+    `y_inicio`: dónde empieza el texto de la primera página (deja sitio a un membrete)."""
     ruta = Path(ruta)
     doc = pymupdf.open()
     parrafos = texto_escritura(datos)
@@ -110,7 +111,7 @@ def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3
             if page is None or y > 770:
                 page = doc.new_page(width=596, height=842)
                 page.insert_text((290, 815), str(doc.page_count), fontname="cour", fontsize=10)
-                y = 70
+                y = y_inicio if doc.page_count == 1 else 70
             ultima = n == len(lineas) - 1
             ocupado = sum(len(w) for w in palabras) * ancho_car
             huecos = len(palabras) - 1
@@ -241,6 +242,65 @@ def crear_anexos_escaneados(ruta: str | Path) -> Path:
     doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))
     escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
              paginas=set(range(doc.page_count - 4, doc.page_count)))
+    return ruta
+
+
+# Membrete del notario (recuadro en la cabecera de la primera página, como imagen).
+MEMBRETE = ["ALBERTO FICTICIO NOTARIAL", "NOTARIO", "CALLE INVENTADA 12, 3", "Tlf. 93 111 22 33",
+            "08099 - CIUDADELA", "www.notariaficticia.com"]
+# IBAN ficticios (válidos) del justificante de transferencia.
+IBAN_ORDENANTE = iban_es("21000418450200051332")
+IBAN_BENEFICIARIO = iban_es("00491500051234567892")
+
+
+def _imagen_membrete(lineas: list[str]) -> pymupdf.Pixmap:
+    with pymupdf.open() as tmp:
+        hoja = tmp.new_page(width=230, height=110)
+        hoja.draw_rect(pymupdf.Rect(3, 3, 227, 107), color=(0, 0, 0), width=1.5)
+        for k, t in enumerate(lineas):
+            ancho = pymupdf.get_text_length(t, fontname="hebo", fontsize=10)
+            hoja.insert_text(((230 - ancho) / 2, 20 + 16 * k), t, fontname="hebo", fontsize=10)
+        return hoja.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+
+
+def crear_justificantes_escaneados(ruta: str | Path) -> Path:
+    """Escritura ficticia con el membrete del notario (imagen) en la primera página, seguida de una
+    certificación catastral y un justificante de transferencia escaneados. Reproducen lo que el OCR
+    leía como personas: rótulos («IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal»), el pie de
+    la notaría con restos de la línea, la sociedad con «S L» separado o mal leído («$ L») y un IBAN
+    en minúsculas con basura detrás."""
+    ruta = Path(ruta)
+    base = crear_escritura(ruta.with_name(ruta.stem + "_base.pdf"), repeticiones=1, y_inicio=170)
+    doc = pymupdf.open(base)
+    doc[0].insert_image(pymupdf.Rect(330, 25, 560, 135), pixmap=_imagen_membrete(MEMBRETE))
+    fuente = dict(fontname="helv", fontsize=12)
+
+    def pagina(lineas, x=60, y=90, salto=22):
+        page = doc.new_page(width=596, height=842)
+        for k, linea in enumerate(lineas):
+            page.insert_text((x, y + k * salto), linea, **fuente)
+
+    pagina(["CERTIFICACION CATASTRAL DESCRIPTIVA Y GRAFICA",
+            "Solicitante: NOTARIA 12 DE CIUDADELA. os del Catastro. Solo podra utilizarse",
+            "Finalidad: CERT", "Titularidad",
+            "Apellidos Nombre / Razon social : NIF/NIE Derecho Domicilio fiscal ; K 5",
+            "TRANSPORTES GALAICOS S L 100,00% de propiedad",
+            "La informacion que contiene el presente certificado solo podra utilizarse",
+            "NOTARIA 12 DE CIUDADELA ro. Solo podra utilizarse para el ejercicio de las competencias"])
+    ordenante = agrupar(IBAN_ORDENANTE)
+    pagina(["ORDEN DE EMISION DE TRASPASOS",
+            "ORDENANTE: IBAN DEL ORDENANTE",
+            f"NOMBRE: TRANSPORTES GALAICOS $ L, {IBAN_ORDENANTE}",
+            "TITULARES",
+            "Z TRANSPORTES GALAICOS S L '",
+            "BENEFICIARIO: IBAN DEL BENEFICIARIO",
+            f"NOMBRE: BANCO IMAGINARIO S.A. {IBAN_BENEFICIARIO}",
+            "IMPORTE: 1.000,00 EUROS",
+            "Ordenante: Transportes Galaicos S L Titulares: Transportes Galaicos S L",
+            f"Iban del ordenante: Es{ordenante[2:]} p"])
+    doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))
+    escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
+             paginas=set(range(doc.page_count - 2, doc.page_count)))
     return ruta
 
 

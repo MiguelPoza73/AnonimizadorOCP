@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from ..documento import TextoDocumento, plegar
+from ..documento import SELLO, TextoDocumento, plegar
 from ..entidades import Entidad, Hallazgo
 from .identificadores import compactar, tipo_documento
 from .listas import LUGARES
@@ -116,6 +116,8 @@ for _tipo, _lista in {
     "registro": ["codigo de registro", "codigo registro", "codi de registre", "cru", "idufir", "csv",
                  "codigo seguro de verificacion", "finca", "protocolo", "numero de protocolo"],
     "catastro": ["referencia catastral", "ref catastral"],
+    "iban": ["iban", "iban del ordenante", "iban del beneficiario", "iban ordenante", "iban beneficiario",
+             "numero de cuenta", "cuenta de cargo", "cuenta de abono", "ccc", "cuenta"],
 }.items():
     for _r in _lista:
         _ROTULOS[_normalizar(_r)] = _tipo
@@ -180,11 +182,12 @@ def _crear_hallazgo(texto: TextoDocumento, tipo: str, a: int, b: int) -> Hallazg
         if sum(c.isdigit() for c in valor) < 6:
             return None
         return Hallazgo("contacto", a, b, "[TELÉFONO]", re.sub(r"\D", "", valor), valor=valor)
+    if tipo == "iban":
+        m = _IBAN_OCR.search(texto.texto, a, b) or _CIFRAS_CUENTA.search(texto.texto, a, b)
+        return _hallazgo_cuenta(texto, m.start(), m.end()) if m else None
     if tipo == "persona":
         if len(re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", valor)) < 1:
             return None
-        if _FORMA.search(valor):
-            return Hallazgo("sociedades", a, b, "[SOCIEDAD {n}]", plegar(valor).lower(), valor=valor)
     categoria, etiqueta = _ETIQUETA[tipo]
     return Hallazgo(categoria, a, b, etiqueta, plegar(valor).lower(), valor=valor)
 
@@ -246,9 +249,139 @@ def detectar_rotulos_ocr(texto: TextoDocumento) -> list[Hallazgo]:
                 # La dirección sigue en la línea de abajo si esta no es otro rótulo.
                 if not re.search(r"[:;]", sig[:40]) and re.search(r"\d", sig) and len(sig) < 90:
                     vb = sb
-            h = _hallazgo_valor(texto, tipo, va, vb)
-            if h:
-                res.append(h)
+            res += _hallazgos_valor(texto, tipo, va, vb)
+    return res
+
+
+# --------------------------------------------- valores de nombre: limpieza y reclasificación
+# IBAN leído por OCR: con espacios, en minúsculas ("Es00…") o con letras por cifras ("ESO0…", "ESG0…").
+_IBAN_OCR = re.compile(r"(?<![A-Za-z0-9])[Ee][Ss][0-9OoGgBb]{2}(?:[ \t]?[0-9Oo]){14,26}(?![0-9])")
+_CIFRAS_CUENTA = re.compile(r"(?<![\dA-Za-z])\d(?:[ \t]?\d){9,}(?!\d)")
+# Sello o pie de la notaría: "NOTARIA 12 DE CIUDAD", "Notaría nº 12 de Ciudad" (con o sin espacios).
+_RE_NOTARIA = re.compile(r"(?<!\w)NOTAR[IÍ]A[ \t]+(?:N(?:[º°o]|UM(?:ERO)?)?\.?[ \t]*)?\d{1,3}[ \t]*DE[ \t]*"
+                         r"[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", re.I)
+# Forma jurídica al final, como la lee el OCR: "S L", "$ L", "5 L", "8 L", "S.L", "SL.", "S,A."…
+_FORMA_OCR = re.compile(r"(?:^|[\s,])(?:[S$58][ \t]*[.,]?[ \t]*[LA]\.?|S\.?L\.?U\.?|S\.?A\.?U\.?|SLU|SAU)\W*$")
+# Palabras de rótulos de tablas y justificantes que el OCR deja junto al valor.
+_PALABRAS_ROTULO = ["iban", "ordenante", "beneficiario", "nif", "nie", "derecho", "domicilio", "fiscal",
+                    "nombre", "apellidos", "razon", "social", "titular", "titulares", "cuenta", "importe",
+                    "concepto", "referencia", "sucursal", "fecha", "categoria", "pago", "emitida", "porcentaje"]
+_ENLACES_ROTULO = {"de", "del", "la", "el", "y", "en"}
+
+
+def _es_rotulo(valor: str) -> bool:
+    """"IBAN DEL ORDENANTE", "NIF/NIE Derecho Domicilio fiscal ; K 5": solo rótulos (y basura)."""
+    palabras = [w for w in re.findall(r"[a-z]+", plegar(valor).lower()) if len(w) >= 2]
+    if not palabras:
+        return True
+    return all(w in _ENLACES_ROTULO or (len(w) >= 3 and any(_parecido(w, p) >= 0.8 for p in _PALABRAS_ROTULO))
+               for w in palabras)
+
+
+def _recortar_restos(t: str, a: int, b: int) -> tuple[int, int]:
+    """Quita la basura del OCR alrededor del dato: "Z EMPRESA FICTICIA S L '" → "EMPRESA FICTICIA S L"."""
+    tokens = [m for m in re.finditer(r"\S+", t[a:b])]
+    while tokens and (not re.search(r"[A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]", tokens[0].group())
+                      or len(tokens[0].group().strip(".,;:")) <= 1):
+        tokens.pop(0)
+    while tokens:
+        ult = tokens[-1].group().strip(".,;:")
+        if not re.search(r"[A-Za-z0-9ÁÉÍÓÚÑáéíóúñ]", ult):
+            tokens.pop()
+            continue
+        if len(ult) == 1:
+            # "… S L": la L final es parte de la forma jurídica.
+            if ult in "LA" and len(tokens) >= 2 and tokens[-2].group().strip(".,") in ("S", "$", "5", "8"):
+                break
+            tokens.pop()
+            continue
+        break
+    if not tokens:
+        return a, a
+    return a + tokens[0].start(), a + tokens[-1].end()
+
+
+def _hallazgo_cuenta(texto: TextoDocumento, a: int, b: int) -> Hallazgo:
+    bruto = re.sub(r"\s", "", texto.texto[a:b]).upper()
+    if bruto[:2] == "ES":
+        cifras = bruto[:2] + bruto[2:].replace("O", "0").replace("G", "6").replace("B", "8")
+        return Hallazgo("bancarios", a, b, "[IBAN {n}]", f"ocr:{cifras}", valor=" ".join(texto.texto[a:b].split()),
+                        propagar=False)
+    return Hallazgo("bancarios", a, b, "[CUENTA {n}]", f"cifras:{bruto}", valor=bruto, propagar=False)
+
+
+def _hallazgo_notaria(texto: TextoDocumento, a: int, b: int) -> Hallazgo:
+    valor = " ".join(texto.texto[a:b].split())
+    return Hallazgo("notario", a, b, "[NOTARÍA {n}]", "notaria:" + _normalizar(valor), valor=valor, propagar=False)
+
+
+def _sociedad_ocr(texto: TextoDocumento, a: int, b: int) -> Hallazgo | None:
+    """Nombre con forma jurídica (también como la lee el OCR: "EMPRESA FICTICIA $ L") → sociedad,
+    con la misma clave que le da el detector de sociedades (el nombre sin la forma)."""
+    valor = texto.texto[a:b]
+    m = _FORMA.search(valor)
+    if m:
+        b = a + m.end()
+        nucleo = valor[:m.start()]
+    else:
+        m = _FORMA_OCR.search(valor) or re.search(r"(?<=S)S[ \t]+[LA]\.?\W*$", valor)
+        if not m:
+            return None
+        nucleo = valor[:m.start()]
+    while b > a and texto.texto[b - 1] in " ,;:":
+        b -= 1
+    nucleo = " ".join(nucleo.split()).strip(" ,.")
+    if len(re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", nucleo)) < 1 or sum(c.isalpha() for c in nucleo) < 4:
+        return None
+    return Hallazgo("sociedades", a, b, "[SOCIEDAD {n}]", plegar(nucleo).lower(),
+                    valor=" ".join(texto.texto[a:b].split()), propagar=False)
+
+
+def _hallazgos_valor(texto: TextoDocumento, tipo: str, a: int, b: int) -> list[Hallazgo]:
+    """Valor de un rótulo. Los de nombre se limpian antes de darlos por persona: el OCR mezcla
+    en la misma línea otros rótulos ("IBAN DEL ORDENANTE"), el IBAN, la notaría y restos."""
+    if tipo not in ("persona", "notario"):
+        h = _hallazgo_valor(texto, tipo, a, b)
+        return [h] if h else []
+    t = texto.texto
+    res: list[Hallazgo] = []
+    m = _RE_NOTARIA.search(t, a, b)
+    if m:
+        return [_hallazgo_notaria(texto, m.start(), m.end())]
+    # Otro rótulo en la misma línea ("… S L Titulares: …"): el valor acaba ahí.
+    m = re.search(r"\s([A-Za-zÁÉÍÓÚÑáéíóúñ]{3,})[ \t]*[:;]", t[a:b])
+    if m and m.start() > 2:
+        otro = _tipo_rotulo(m.group(1))
+        if otro is not None:  # el valor del segundo rótulo también es un dato
+            va = a + m.end()
+            while va < b and t[va] in " \t.":
+                va += 1
+            if va < b:
+                res += _hallazgos_valor(texto, otro, va, b)
+        b = a + m.start()
+    m = _IBAN_OCR.search(t, a, b)
+    if m:
+        res.append(_hallazgo_cuenta(texto, m.start(), m.end()))
+        b = m.start()
+    m = re.search(r"(?i)(?<![\w])(?:iban|nif|nie|dni|cif)(?![\w])", t[a:b])
+    if m:
+        b = a + m.start()
+    a, b = _recortar_restos(t, a, b)
+    if b <= a or _es_rotulo(t[a:b]):
+        return res
+    soc = _sociedad_ocr(texto, a, b)
+    if soc is not None:
+        return res + [soc]
+    h = _hallazgo_valor(texto, tipo, a, b)
+    return res + ([h] if h else [])
+
+
+def detectar_notarias_ocr(texto: TextoDocumento) -> list[Hallazgo]:
+    """Sello o pie de la notaría en las páginas leídas por OCR (también sin rótulo delante)."""
+    res = []
+    for pa, pb in list(rangos_paginas_ocr(texto).values()) + texto.membrete:
+        for m in _RE_NOTARIA.finditer(texto.texto, pa, pb):
+            res.append(_hallazgo_notaria(texto, m.start(), m.end()))
     return res
 
 
@@ -296,6 +429,8 @@ def detectar_bloques_titularidad(texto: TextoDocumento) -> list[Hallazgo]:
                 if any(_parecido(n[:len(_normalizar(f)) + 2], _normalizar(f)) >= 0.8 for f in _FIN_BLOQUE):
                     break
                 if re.search(r"[:;]", sig[:40]):
+                    if _es_rotulo(sig):
+                        continue  # la cabecera de la tabla ("Apellidos Nombre / Razón social : NIF/NIE …")
                     break  # una línea "Rótulo: valor": la tratan las reglas de rótulos
                 if any(_parecido(n, _normalizar(e)) >= 0.8 for e in _ENCABEZADO_TITULAR):
                     continue  # otro encabezado ("TITULARIDAD" seguido de "Datos titular")
@@ -325,6 +460,16 @@ def _nombre_en_linea(texto: TextoDocumento, a: int, b: int, vistos: list) -> Hal
                 continue
             palabras = validas
         ini, fin = m.start() + palabras[0].start(), m.start() + palabras[-1].end()
+        # "EMPRESA FICTICIA S L", "BANCO X SA A00000000": con forma jurídica detrás es una sociedad.
+        resto = texto.texto[fin:b]
+        f = re.match(r"[ \t,]*(?:[S$58][ \t]*[.,]?[ \t]*[LA]\.?|S\.?L\.?U\.?|S\.?A\.?U\.?|SLU|SAU)(?![\w])",
+                     resto)
+        # "EMPRESA FICTICIAS L": el OCR pega la S de la forma jurídica a la última palabra.
+        pegada = re.match(r"[ \t]+[LA]\.?(?![\w])", resto) if palabras[-1].group().endswith("S") else None
+        if f or pegada:
+            soc = _sociedad_ocr(texto, ini, fin + (f or pegada).end())
+            if soc is not None:
+                return soc
         valor = " ".join(texto.texto[ini:fin].split())
         norm = _normalizar(valor)
         if len(norm) < 8:
@@ -352,10 +497,128 @@ def detectar_cuentas_ocr(texto: TextoDocumento) -> list[Hallazgo]:
 
 
 def detectar_ocr(texto: TextoDocumento) -> list[Hallazgo]:
+    res = detectar_membrete(texto)
     if not texto.paginas_ocr:
-        return []
-    return (detectar_copias_identidad(texto) + detectar_rotulos_ocr(texto) + detectar_bloques_titularidad(texto)
-            + detectar_cuentas_ocr(texto))
+        return res
+    return (res + detectar_copias_identidad(texto) + detectar_rotulos_ocr(texto)
+            + detectar_bloques_titularidad(texto) + detectar_cuentas_ocr(texto) + detectar_notarias_ocr(texto)
+            + detectar_ibans_ocr(texto))
+
+
+def detectar_ibans_ocr(texto: TextoDocumento) -> list[Hallazgo]:
+    """IBAN mal leídos ("Es00 … p", "ESO0…"): no pasan la validación y el detector de IBAN no los ve."""
+    res = []
+    for pa, pb in rangos_paginas_ocr(texto).values():
+        for m in _IBAN_OCR.finditer(texto.texto, pa, pb):
+            res.append(_hallazgo_cuenta(texto, m.start(), m.end()))
+    return res
+
+
+# ------------------------------------------------------ membrete de la primera página
+_RE_WEB_OCR = re.compile(r"(?i)\b(?:[wv]{1,2}[a-z]?[wv]\.|https?)|\.(?:c[o0]m|e[s5]|net|org|cat|eu)\b")
+_SOLO_CARGO = re.compile(r"^\W*(?:notari[oa]s?|abogad[oa]s?|despacho|ilustre|colegio|del?|y|i|\W)*\W*$", re.I)
+
+
+def detectar_membrete(texto: TextoDocumento) -> list[Hallazgo]:
+    """Recuadro o sello del notario en la cabecera de la primera página (leído por OCR):
+    nombre, dirección, teléfono, correo y web. Cada línea se tapa con la etiqueta de lo que es."""
+    res: list[Hallazgo] = []
+    for k, (a, b) in enumerate(texto.membrete):
+        if texto.texto[a:b] == SELLO:
+            # Sello que el OCR no sabe leer: se tapa la imagen entera.
+            res.append(Hallazgo("notario", a, b, "[SELLO NOTARIO {n}]", f"sello:{k}", valor=SELLO, propagar=False))
+            continue
+        # Fuera los restos sin letras ni cifras de los extremos ("- ", "“"); el resto es dato ("12, 3").
+        tokens = [m for m in re.finditer(r"\S+", texto.texto[a:b]) if re.search(r"\w", m.group())]
+        if not tokens:
+            continue
+        a, b = a + tokens[0].start(), a + tokens[-1].end()
+        linea = texto.texto[a:b]
+        if b <= a or _SOLO_CARGO.match(plegar(linea)) or sum(c.isalnum() for c in linea) < 3:
+            continue
+        valor = " ".join(linea.split())
+        clave = plegar(valor).lower()
+        cifras = sum(c.isdigit() for c in linea)
+        if "@" in linea:
+            res.append(Hallazgo("contacto", a, b, "[EMAIL {n}]", clave, valor=valor, propagar=False))
+        elif _RE_WEB_OCR.search(linea):
+            res.append(Hallazgo("contacto", a, b, "[WEB {n}]", clave, valor=valor, propagar=False))
+        elif _RE_NOTARIA.search(linea):
+            m = _RE_NOTARIA.search(linea)
+            res.append(_hallazgo_notaria(texto, a + m.start(), a + m.end()))
+        elif cifras >= 9 or (cifras >= 6 and re.search(r"(?i)\b(?:t[li1]f|tel|telf|fax|m[oó]vil)", linea)):
+            res.append(Hallazgo("contacto", a, b, "[TELÉFONO {n}]", re.sub(r"\D", "", linea), valor=valor,
+                                propagar=False))
+        elif cifras:
+            res.append(Hallazgo("domicilios", a, b, "[DIRECCIÓN {n}]", f"membrete:{clave}", valor=valor,
+                                propagar=False))
+        else:
+            # Nombre del notario (sin «NOTARIO» si va en la misma línea).
+            nombre = re.sub(r"(?i)[,\s]*\bnotari[oa]\b.*$", "", valor).strip(" ,")
+            if len(re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", nombre)) < 2:
+                continue
+            # Clave propia: unir_lecturas_ocr lo une al notario del texto digital (y se queda con su
+            # nombre bien escrito, no con la lectura del OCR).
+            res.append(Hallazgo("notario", a, b, "[NOTARIO {n}]", "membrete:" + plegar(nombre).lower(),
+                                valor=nombre, propagar=False))
+    return res
+
+
+def _ocurrencias_ocr(texto: TextoDocumento, ent: Entidad) -> bool:
+    for a, b in ent.ocurrencias:
+        g = next((g for g in texto.glifos[a:b] if g is not None), None)
+        if g is None or not g.ocr:
+            return False
+    return True
+
+
+def _nucleo(ent: Entidad) -> str:
+    v = ent.valor
+    if ent.categoria in ("sociedades", "personas"):
+        v = _FORMA.sub(" ", v)
+        v = _FORMA_OCR.sub("", v)
+    elif ent.categoria == "bancarios":
+        v = re.sub(r"\s", "", v).upper()
+        return re.sub(r"[^0-9]", "", v[2:].replace("O", "0").replace("G", "6").replace("B", "8"))
+    return _normalizar(v)
+
+
+def _misma_notaria(a: Entidad, b: Entidad) -> bool:
+    """"NOTARIA 12 DE CIUDAD", "NOTARIA 72 DECIUDAD", "NOTARIA 12 DE CIU": el OCR confunde
+    las cifras y corta la ciudad; se comparan las tres primeras letras de la ciudad."""
+    ca, cb = (re.sub(r"^notaria.*?\d+de", "", (e.clave or "").removeprefix("notaria:")) for e in (a, b))
+    return len(ca) >= 3 and len(cb) >= 3 and ca[:3] == cb[:3]
+
+
+def unir_lecturas_ocr(texto: TextoDocumento, entidades: list[Entidad]) -> list[Entidad]:
+    """El OCR lee el mismo dato de varias formas ("BANCO EJEMPLO" y "BARCO EJEMPLO", "NOTARIA 12 DE
+    CIUDAD" y "NOTARIA 72 DECIUDAD", un IBAN con una cifra mal): las lecturas que solo aparecen en
+    páginas OCR se unen a la entidad más parecida de su tipo, para que todas lleven la misma etiqueta.
+    Un nombre leído por OCR igual que una sociedad conocida (sin la forma jurídica) pasa a ser esa sociedad.
+    Las personas no se unen entre sí por parecido (dos hermanos pueden llamarse casi igual)."""
+    umbral = {"sociedades": 0.88, "notario": 0.85, "bancarios": 0.88}
+    orden = sorted(entidades, key=lambda e: (_ocurrencias_ocr(texto, e), -len(e.ocurrencias)))
+    vivas: list[Entidad] = []
+    for ent in orden:
+        destino = None
+        if _ocurrencias_ocr(texto, ent):
+            n = _nucleo(ent)
+            if len(n) >= 6:
+                for otra in vivas:
+                    if ent.categoria == "personas" and otra.categoria == "sociedades":
+                        if _parecido(n, _nucleo(otra)) >= 0.9:
+                            destino = otra
+                            break
+                    elif otra.categoria == ent.categoria in umbral:
+                        notarias = (ent.clave or "").startswith("notaria:") and (otra.clave or "").startswith("notaria:")
+                        if (notarias and _misma_notaria(ent, otra)) or _parecido(n, _nucleo(otra)) >= umbral[ent.categoria]:
+                            destino = otra
+                            break
+        if destino is None:
+            vivas.append(ent)
+        else:
+            destino.ocurrencias += ent.ocurrencias
+    return [e for e in entidades if any(e is v for v in vivas)]
 
 
 # --------------------------------------------- 4) nombres conocidos escritos de otra forma

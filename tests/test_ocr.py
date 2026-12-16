@@ -137,3 +137,93 @@ def test_cheque_girado(anexos):
     for dato in ("maria", "simulacion", "16/09/2025", "00491234560000420027"):
         assert dato not in pagina, dato
     assert "cienmileuros" in pagina  # el importe se conserva
+
+
+# ------------------------------------------- justificantes escaneados y membrete del notario
+@pytest.fixture(scope="module")
+def justificantes(tmp_path_factory):
+    from generar_fixtures import crear_justificantes_escaneados
+    ruta = crear_justificantes_escaneados(tmp_path_factory.mktemp("just") / "justificantes.pdf")
+    a = analizar(ruta)
+    salida = anonimizar(a, ruta.with_name("justificantes_anon.pdf"))
+    with pymupdf.open(salida.ruta_salida) as doc:
+        leido = TextoDocumento.desde_pdf(doc, forzar_ocr={p - 1 for p in a.texto.paginas_ocr}, membrete=True)
+    return a, salida, leido
+
+
+def _de_ocr(a, ent) -> bool:
+    return any(g is not None and g.ocr for x, y in ent.ocurrencias for g in a.texto.glifos[x:y])
+
+
+def test_justificantes_se_verifican(justificantes):
+    a, salida, _ = justificantes
+    assert a.texto.paginas_ocr == [3, 4]
+    assert salida.correcto, salida.pendientes
+
+
+def test_rotulos_y_otros_datos_no_son_personas(justificantes):
+    """«IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal», la notaría, la sociedad y el IBAN
+    leídos por OCR no salen como [PERSONA n]."""
+    a, _, leido = justificantes
+    assert not [e.valor for e in a.entidades if e.categoria == "personas" and _de_ocr(a, e)]
+    for pagina in (3, 4):
+        texto = _texto_pagina(leido, pagina)
+        assert "[persona" not in texto
+    assert "ibandelordenante" in _texto_pagina(leido, 4)  # los rótulos siguen a la vista
+    assert "nif/niederechodomiciliofiscal" in _texto_pagina(leido, 3)
+
+
+def test_notaria_con_restos_una_sola_etiqueta(justificantes):
+    a, _, leido = justificantes
+    notarias = [e for e in a.entidades if e.etiqueta.startswith("[NOTARÍA")]
+    assert len(notarias) == 1 and len(notarias[0].ocurrencias) == 2
+    assert notarias[0].valor == "NOTARIA 12 DE CIUDADELA"  # sin los restos de la línea (". os del …")
+    assert "ciudadela" not in _texto_pagina(leido, 3)
+    assert "solopodrautilizarse" in _texto_pagina(leido, 3)
+
+
+def test_sociedad_mal_leida_una_sola_etiqueta(justificantes):
+    """"TRANSPORTES GALAICOS $ L", "S L" separado, "Z … SL '" y "Titulares: …": una sola sociedad."""
+    a, _, leido = justificantes
+    soc = [e for e in a.entidades if e.categoria == "sociedades" and "galaicos" in plegar(e.valor)]
+    assert len(soc) == 1 and len(soc[0].ocurrencias) >= 4
+    for pagina in (3, 4):
+        assert "galaicos" not in _texto_pagina(leido, pagina)
+
+
+def test_iban_mal_leido(justificantes):
+    from generar_fixtures import IBAN_ORDENANTE
+    a, _, leido = justificantes
+    iban = [e for e in a.entidades if e.categoria == "bancarios" and IBAN_ORDENANTE[4:12] in e.valor.replace(" ", "")]
+    assert len(iban) == 1
+    # También la lectura en minúsculas con espacios y basura detrás ("Es91 … p").
+    assert any(a.texto.texto[x:y].startswith("Es") for x, y in iban[0].ocurrencias)
+    assert IBAN_ORDENANTE[4:12].lower() not in _texto_pagina(leido, 4).replace(" ", "")
+
+
+def test_membrete_del_notario(justificantes):
+    """Recuadro del notario (imagen) en la cabecera de la primera página: nombre, dirección,
+    teléfono y web se tapan; la palabra «NOTARIO» se queda."""
+    a, _, leido = justificantes
+    assert [a.texto.texto[x:y] for x, y in a.texto.membrete][0] == "ALBERTO FICTICIO NOTARIAL"
+    notario = next(e for e in a.entidades if e.categoria == "notario" and e.valor == "ALBERTO FICTICIO NOTARIAL")
+    assert any(x < a.texto.membrete[0][1] for x, _ in notario.ocurrencias)  # misma etiqueta que en el texto
+    etiquetas = {e.etiqueta.split()[0] for e in a.entidades
+                 if any(x < a.texto.membrete[-1][1] for x, _ in e.ocurrencias)}
+    assert {"[NOTARIO", "[DIRECCIÓN", "[TELÉFONO", "[WEB"} <= etiquetas
+    cabecera = plegar(" ".join(leido.texto[x:y] for x, y in leido.membrete))
+    for dato in ("ficticio", "inventada", "93 111", "08099", "ciudadela", "notariaficticia"):
+        assert dato not in cabecera, dato
+    assert "notario" in cabecera
+
+
+def test_sello_ilegible_se_tapa_entero():
+    """Sello circular que el OCR no sabe leer: la imagen entera se tapa como [SELLO NOTARIO n]."""
+    from anonimizador.core.detectores.ocr_paginas import detectar_membrete
+    from anonimizador.core.documento import SELLO, Glifo
+    glifos = [Glifo(0, 10 + i, 11 + i, 60, 50, False, 10, 60, True) for i in range(len(SELLO))]
+    t = TextoDocumento(SELLO + "\n", glifos + [None], 1, membrete=[(0, len(SELLO))])
+    h, = detectar_membrete(t)
+    assert h.categoria == "notario" and h.etiqueta == "[SELLO NOTARIO {n}]"
+    r = t.tramos(h.ini, h.fin)[0].rect
+    assert r.x0 <= 10 and r.x1 >= 10 + len(SELLO) and r.y0 <= 10 and r.y1 >= 60
