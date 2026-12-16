@@ -5,6 +5,11 @@ En este archivo, solo datos inventados.
 
 _No hay pendientes abiertos._
 
+## Decisiones
+
+- **Importes:** no se anonimizan (ni en el texto ni en lo leído por OCR). No son datos personales y son
+  necesarios para el análisis de la operación. Solo se evita que salgan como `[PERSONA n]`.
+
 ## Hecho
 
 ### 0.7.0-beta.5 (pruebas con los expedientes 1, 2 y 3)
