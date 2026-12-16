@@ -9,7 +9,7 @@ No hace falta tapar los sellos de los notarios de cada página, elimina la etiqu
 ## Formato de comillas para sociedades
 
 Hay sociedades que siguen sin reconocerse al estar entre comilladas, te pongo un par de ejemplos para que lo desarrolles.
- ""GOLDMILLENNIUM INTERNATIONAL LIMITED"
- "GOLDMILLENNIUM INTERNATIONAL LIMITED"
- “GOLDMILLENNIUM INTERNATIONAL LIMITED”
- ““GOLDMILLENNIUM INTERNATIONAL LIMITED”
+- ""GOLDMILLENNIUM INTERNATIONAL LIMITED"
+- "GOLDMILLENNIUM INTERNATIONAL LIMITED"
+- “GOLDMILLENNIUM INTERNATIONAL LIMITED”
+- ““GOLDMILLENNIUM INTERNATIONAL LIMITED”
