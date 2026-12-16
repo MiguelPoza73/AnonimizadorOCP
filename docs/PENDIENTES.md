@@ -15,6 +15,14 @@ Hay sociedades que siguen sin reconocerse al estar entre comilladas, te pongo un
 - ““GOLDMILLENNIUM INTERNATIONAL LIMITED”
 
 
-## Formato de comillas para sociedades
+## Error de Etiquetación 
 
-Sigue detectando como personas a sociedades BANCO DE SABADEL, PORTAL NOUS  importes: 13 euros, 18 euros  notarias: Notaria. Y todo esto lo etiqueta como personas independientes aunque no corresponda con esta etiqueta, sino que debería ser [SOCIEDAD X], [IMPORTE X] o [NOTARIA X].
+Sigue detectando como personas a sociedades BANCO DE SABADEL, PORTAL NOUS  importes: 13 euros, 18 euros  notarias: Notaria, datos: Datos Generales, además de: NOTPROVIDED, NOTAR45IADEPALMA DEMALLORCA. Y todo esto lo etiqueta como personas independientes aunque no corresponda con esta etiqueta, sino que debería ser [SOCIEDAD X], [IMPORTE X] o [NOTARIA X]. 
+En las direcciones de las fincas también hay errores, en la parte del OCR.
+- Visible en los documentos de EXPEDIENTE 2
+
+Ligeros errores en el texto que anonimiza y etiqueta como domicilio, recoge más información de la necesaria.
+- Visible en el documento de EXPEDIENTE 1
+
+Ligeros errores en el texto que anonimiza y etiqueta como domicilio, recoge más información de la necesaria. Ejemplo: DOMICILIO 4: domicilio, responde personalmente y con carácter solidario e ilimitado... a partir de la coma no debería anonimizarlo.
+- Visible en el documento de EXPEDIENTE 3
