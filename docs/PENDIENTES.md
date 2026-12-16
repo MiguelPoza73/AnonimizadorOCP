@@ -13,3 +13,8 @@ Hay sociedades que siguen sin reconocerse al estar entre comilladas, te pongo un
 - "GOLDMILLENNIUM INTERNATIONAL LIMITED"
 - “GOLDMILLENNIUM INTERNATIONAL LIMITED”
 - ““GOLDMILLENNIUM INTERNATIONAL LIMITED”
+
+
+## Formato de comillas para sociedades
+
+Sigue detectando como personas a sociedades BANCO DE SABADEL, PORTAL NOUS  importes: 13 euros, 18 euros  notarias: Notaria. Y todo esto lo etiqueta como personas independientes aunque no corresponda con esta etiqueta, sino que debería ser [SOCIEDAD X], [IMPORTE X] o [NOTARIA X].
