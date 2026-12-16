@@ -9,6 +9,9 @@ A veces el nombre de la sociedad se escribe entre comillas, con la forma jurídi
 - `"Nombre de la Sociedad SL"`
 - `«Nombre de la Sociedad, S.L.»`
 - `“NOMBRE DE LA SOCIEDAD” S.L.`
+- `““NOMBRE DE LA SOCIEDAD SL”`
+- `""NOMBRE DE LA SOCIEDAD SL"`
+- `“NOMBRE DE LA SOCIEDAD SL” `
 
 Hay que comprobar que se tapa entero (incluidas las comillas de apertura y cierre si hace falta, y sin
 dejar fuera palabras en minúscula o conectores como "de la"), tanto en escrituras como en informes y en
@@ -45,3 +48,9 @@ Al desarrollarlo:
 - Unir las lecturas parecidas de un mismo dato en una sola etiqueta.
 - Añadir una página escaneada ficticia de este tipo (Catastro + justificante de transferencia) a
   `tests/generar_fixtures.py` y sus pruebas en `tests/test_ocr.py`.
+
+
+## Lectura OCR de la primera página
+
+En la parte superior derecha de la primera hoja, los notarios suelen poner un recuadro con información suya, nombre del notario, teléfono, email, dirección, necesito que se anonimice esa información también. 
+
