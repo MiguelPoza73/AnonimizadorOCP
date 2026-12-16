@@ -46,6 +46,30 @@ QMainWindow, #fondo { background: #EEF3F9; }
 #zonaTitulo { font-size: 13pt; font-weight: 600; color: #1F3B5C; }
 #zonaTexto { color: #5B6F86; }
 
+/* ---------- Pantalla de inicio: dos opciones grandes ---------- */
+#opcion { background: #FFFFFF; border: 2px solid #C9D6E6; border-radius: 14px; }
+#opcion[hover="true"] { border-color: #2F6DB5; background: #F7FAFE; }
+#opcion QLabel { background: transparent; }
+#opcionTitulo { font-size: 16pt; font-weight: 700; color: #1F3B5C; }
+#opcionTexto { color: #44586F; font-size: 10.5pt; }
+#opcionPunto { color: #44586F; font-size: 9.5pt; }
+#ilustracion { background: #F1F6FC; border-radius: 10px; }
+#ilustracion QLabel { background: transparent; }
+#ilustracionPie { color: #5B6F86; font-size: 8.5pt; }
+#ilustracionSigno { font-size: 22pt; font-weight: 700; color: #7F9CC0; }
+#bienvenida { font-size: 14pt; font-weight: 600; color: #1F3B5C; background: transparent; }
+QPushButton#grande { font-size: 11pt; padding: 11px 26px; }
+
+/* ---------- Zona para un archivo (restaurar informe) ---------- */
+#zonaArchivo { background: #F7FAFD; border: 2px dashed #9DB6D3; border-radius: 10px; }
+#zonaArchivo[activo="true"] { background: #E3EEFA; border-color: #2F6DB5; }
+#zonaArchivo[cargado="true"] { background: #E7F5EC; border: 1px solid #9FD3B1; }
+#zonaArchivo QLabel { background: transparent; }
+#zonaArchivoTitulo { font-size: 11.5pt; font-weight: 600; color: #1F3B5C; }
+#zonaArchivo[cargado="true"] #zonaArchivoTitulo { color: #1F6B3A; font-size: 10pt; }
+#zonaArchivoNombre { font-size: 10.5pt; font-weight: 600; }
+#ejemplo { background: #F7FAFD; border: 1px solid #DCE6F1; border-radius: 6px; padding: 10px; }
+
 /* ---------- Botones ---------- */
 QPushButton {
     background: #FFFFFF;

@@ -24,7 +24,8 @@ def verificar_detalle(ruta_salida: str | Path, analisis: "Analisis"):
         # Las páginas escaneadas se vuelven a leer por OCR: el dato tiene que haber
         # desaparecido de la imagen, no solo del texto.
         salida = TextoDocumento.desde_pdf(doc, forzar_ocr={p - 1 for p in analisis.texto.paginas_ocr},
-                                          giros=analisis.texto.giros)
+                                          giros=analisis.texto.giros,
+                                          membrete=bool(analisis.texto.membrete))
         meta = plegar(" ".join(v for v in (doc.metadata or {}).values() if v))
 
     tapados = [(a, b) for a, b, _ in analisis.ocurrencias_finales()]

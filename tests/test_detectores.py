@@ -3,7 +3,7 @@ import pytest
 
 from anonimizador.core.analizador import analizar
 from anonimizador.core.detectores.identificadores import ccc_valido, cif_valido, dni_valido, iban_valido
-from anonimizador.core.documento import TextoDocumento
+from anonimizador.core.documento import TextoDocumento, plegar
 
 from conftest import PLANTILLA
 from generar_fixtures import crear_hoja_cotejo
@@ -225,3 +225,88 @@ def test_escritura_con_recuadros_blancos_no_es_hoja_de_cotejo(escritura_ficticia
     con_recuadros = analizar(ruta)
     assert [(e.valor, e.etiqueta) for e in con_recuadros.entidades] == \
            [(e.valor, e.etiqueta) for e in original.entidades]
+
+
+# Sociedades con el nombre entre comillas (forma jurídica dentro o fuera, comillas dobles o repetidas).
+COMILLAS = [
+    ('"Comercial del Norte de la Ribera SL"', "Comercial del Norte de la Ribera"),
+    ("«Hornos de la Vega, S.L.»", "Hornos de la Vega"),
+    ("“TALLERES DEL SUR DE LA MANCHA” S.L.", "TALLERES DEL SUR DE LA MANCHA"),
+    ("““ACEITES DE LA SIERRA SL”", "ACEITES DE LA SIERRA"),
+    ('""GRANJAS DEL VALLE SL"', "GRANJAS DEL VALLE"),
+    ("“PAPELERA DE LA COSTA SL”", "PAPELERA DE LA COSTA"),
+]
+
+
+def test_sociedades_entre_comillas(tmp_path):
+    texto = ("Comparece en nombre de {}, con CIF B00000001. Vende {} a {}.\nCede a {}, a {} y a {} sus derechos. "
+             "Firman también COMERCIAL DEL NORTE DE LA RIBERA, S.L., Talleres del Sur de la Mancha y "
+             "PAPELERA DE LA COSTA SL.").format(*(c for c, _ in COMILLAS))
+    # Las fuentes básicas del PDF no tienen comillas tipográficas: se usa una fuente que trae PyMuPDF.
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font(fontname="F0", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontname="F0", fontsize=10)
+    doc.save(tmp_path / "comillas.pdf")
+    a = analizar(tmp_path / "comillas.pdf")
+    t = a.texto
+    tapados = [(x, y, e) for x, y, e in a.ocurrencias_finales()]
+    for entre_comillas, nombre in COMILLAS:
+        # Se tapa entero: comillas, conectores en minúscula ("de la") y forma jurídica.
+        (ini, fin), = t.buscar(entre_comillas)
+        tapa = [e for x, y, e in tapados if x <= ini and fin <= y]
+        assert tapa and tapa[0].categoria == "sociedades", entre_comillas
+        # Con y sin comillas, con y sin forma jurídica: la misma etiqueta.
+        ent = tapa[0]
+        assert plegar(ent.clave) == plegar(nombre).lower()
+        assert "“" not in ent.valor and '"' not in ent.valor and "«" not in ent.valor
+    for suelto in ("COMERCIAL DEL NORTE DE LA RIBERA, S.L.", "Talleres del Sur de la Mancha", "PAPELERA DE LA COSTA SL"):
+        ini, fin = t.buscar(suelto)[-1]  # la aparición sin comillas (la última)
+        tapa = [e for x, y, e in tapados if x <= ini and fin <= y]
+        con_comillas = next(e for e in a.entidades if e.categoria == "sociedades"
+                            and plegar(e.clave) == plegar(suelto.split(",")[0].removesuffix(" SL")).lower())
+        assert tapa and tapa[0] is con_comillas, suelto
+
+
+def test_sociedad_extranjera_entre_comillas(tmp_path):
+    texto = ("El socio único ““GLOBAL PRUEBAS INTERNATIONAL LIMITED” (Hong Kong), en ejercicio de sus competencias. "
+             "Dicha Sociedad “GLOBAL PRUEBAS INTERNATIONAL LIMITED” asume las participaciones. "
+             "Abono transferencia de GLOBAL PRUEBAS INTERNATIONAL.")
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font(fontname="F0", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontname="F0", fontsize=10)
+    doc.save(tmp_path / "ltd.pdf")
+    a = analizar(tmp_path / "ltd.pdf")
+    soc, = [e for e in a.entidades if e.categoria == "sociedades"]
+    assert soc.clave == "global pruebas international" and len(soc.ocurrencias) == 3
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("con domicilio a estos efectos en 28024 Ciudad, calle Inventada, número 25, puerta C, provisto de DNI",
+     "28024 Ciudad, calle Inventada, número 25, puerta C"),
+    ("con domicilio en Avenida Ficticia, número 42, 1º 1ª y D.N.I. 12345678-Z. ------- De otra parte",
+     "Avenida Ficticia, número 42, 1º 1ª"),
+    ("con domicilio en calle Falsa 22, Local Uno, 08999 Ciudad, con CIF B12345678, en su calidad de socio",
+     "calle Falsa 22, Local Uno, 08999 Ciudad"),
+    ("con domicilio en Av. Imaginaria 42, 1º de Ciudad, responde personalmente y con carácter solidario",
+     "Av. Imaginaria 42, 1º de Ciudad"),
+    ("el de calle Ficticia, número 11, piso 1º, 07000 Ciudad (Provincia), con las formalidades establecidas",
+     "calle Ficticia, número 11, piso 1º, 07000 Ciudad (Provincia)"),
+    ("con domicilio social en calle Supuesta, número 3, piso 4º A, 07002 Ciudad. Constituida",
+     "calle Supuesta, número 3, piso 4º A, 07002 Ciudad"),
+])
+def test_domicilio_acaba_donde_debe(tmp_path, frase, esperado):
+    a = analizar_texto(tmp_path, frase)
+    doms = [" ".join(a.texto.texto[x:y].split()) for x, y, e in a.ocurrencias_finales() if e.categoria == "domicilios"]
+    assert esperado in doms, doms
+
+
+def test_traslado_de_domicilio_no_es_una_direccion(tmp_path):
+    a = analizar_texto(tmp_path, "Trasladó su domicilio social al actual en virtud de escritura autorizada por mí.")
+    assert not [e for e in a.entidades if e.categoria == "domicilios"]
+
+
+def test_verbo_tras_el_nombre(tmp_path):
+    a = analizar_texto(tmp_path, "PRIMERA.- Don CARLOS PRUEBA EJEMPLO VENDE Y TRANSMITE la finca descrita.")
+    assert "CARLOS PRUEBA EJEMPLO" in _por_categoria(a, "personas")

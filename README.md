@@ -1,11 +1,16 @@
 # Anonimizador de Escrituras Notariales
 
 Aplicación de escritorio para Windows que recibe **uno o varios documentos** en PDF (escrituras notariales,
-hojas de cotejo) y devuelve **los mismos PDF anonimizados**. Los datos sensibles se **eliminan realmente del
+hojas de cotejo e informes del OCP) y devuelve **los mismos PDF anonimizados**. Los datos sensibles se **eliminan realmente del
 archivo** (no se tapan con un recuadro) y en su lugar aparece una etiqueta. Si se cargan varios documentos de
 una misma operación, el programa **relaciona los datos entre ellos**: la misma persona, sociedad, documento
-de identidad o dirección lleva **la misma etiqueta en todos los documentos**. Todo el proceso se hace en el
-propio equipo: la aplicación no se conecta a internet.
+de identidad o dirección lleva **la misma etiqueta en todos los documentos**.
+
+Después, un **informe en Word** escrito con esas etiquetas se puede **restaurar** con la misma aplicación:
+cambia cada `[PERSONA 1]`, `[NOTARIO 1]`… por el dato real usando la tabla de consulta que se guardó al
+anonimizar. Ver [Restaurar un informe](#restaurar-un-informe).
+
+Todo el proceso se hace en el propio equipo: la aplicación no se conecta a internet.
 
 ![Cada dato del texto se resalta y se sustituye por su etiqueta: el notario por [NOTARIO 1], las personas por [PERSONA 1] y [PERSONA 2], el DNI, el domicilio, la fecha, la referencia catastral y la cuenta por sus etiquetas. El importe se conserva.](docs/assets/como_funciona.gif)
 
@@ -13,16 +18,18 @@ propio equipo: la aplicación no se conecta a internet.
 | Dato | Se sustituye por |
 |---|---|
 | Personas: comparecientes, cónyuges, administradores, apoderados, representantes, anteriores titulares, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
-| Notario, notaría y plaza del notario | `[NOTARIO 1]`, `[NOTARÍA 1]`, `[RESIDENCIA NOTARIO 1]` |
+| Notario, notaría y plaza del notario (también el recuadro del notario arriba a la derecha de la primera página) | `[NOTARIO 1]`, `[NOTARÍA 1]`, `[RESIDENCIA NOTARIO 1]` |
 | DNI, NIE, NIF, pasaporte, permiso de residencia | `[DNI PERSONA 1]`, `[NIE PERSONA 2]`, `[NIF 1]`, `[PASAPORTE 1]` |
 | Domicilios, direcciones, municipio, código postal | `[DOMICILIO PERSONA 1]`, `[DIRECCIÓN FINCA 1]`, `[MUNICIPIO 1]`, `[CP 1]` |
-| Sociedades y bancos (S.A., S.L., S.L.U., Sociedad Limitada, Banco…, Caja…) | `[SOCIEDAD 1]` |
+| Sociedades y bancos (S.A., S.L., S.L.U., Sociedad Limitada, Banco…, Caja…), también entre comillas | `[SOCIEDAD 1]` |
 | IBAN y cuentas | `[IBAN 1]`, `[CUENTA 1]` |
 | Referencia catastral | `[REF. CATASTRAL 1]` |
 | Registro, tomo, libro, folio, finca, inscripción, IDUFIR, CSV, nº de protocolo | `[REGISTRO 1]`, `[TOMO 1]`, `[FINCA Nº 1]`, `[Nº PROTOCOLO 1]`… |
 | Códigos de la hoja de cotejo | `[CUV 1]`, `[CÓDIGO NOTARÍA 1]` |
 | Fechas (en número o en letra) | `[FECHA 1]`, `[FECHA 2]`… |
-| Matrículas, teléfonos, correos electrónicos | `[MATRÍCULA 1]`, `[TELÉFONO 1]`, `[EMAIL 1]` |
+| Matrículas, teléfonos, correos electrónicos, páginas web | `[MATRÍCULA 1]`, `[TELÉFONO 1]`, `[EMAIL 1]`, `[WEB 1]` |
+| Informes: números de expediente, asunto y referencia | `[EXPEDIENTE 1]`, `[Nº ASUNTO 1]`, `[REFERENCIA 1]` |
+| Informes: países, regiones y ciudades | `[LUGAR 1]` |
 | Copias de documentos de identidad escaneadas | `[COPIA DE DOCUMENTO DE IDENTIDAD 1]` (página entera) |
 
 **Cada dato tiene su propia etiqueta** `[TIPO n]`, numerada por orden de aparición, y ningún otro dato la
@@ -31,7 +38,7 @@ su número de persona (`[DNI PERSONA 1]` es el DNI de `[PERSONA 1]`). Cuando la 
 pequeño del PDF (una casilla de la hoja de cotejo, un folio), se escribe una abreviatura también única,
 `[*1]`, `[*2]`…, que aparece en la tabla de consulta junto a su etiqueta.
 
-**Se conservan a propósito:** las fechas de nacimiento, las fechas y números de leyes y sentencias citadas,
+**Se conservan a propósito:** las fechas de nacimiento (salvo en los informes), las fechas y números de leyes y sentencias citadas,
 los importes, la nacionalidad, el tipo de vía (CALLE, AVENIDA…) y los rótulos de las hojas de cotejo.
 
 El mismo dato recibe siempre la misma etiqueta en todo el documento, y también se sustituyen las
@@ -76,7 +83,19 @@ Las novedades de cada versión están en [Releases](https://github.com/MiguelPoz
 
 ### Flujo de trabajo
 
-La aplicación tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
+Al abrir la aplicación se elige qué hacer: **Anonimizar documentos** (PDF) o **Restaurar informe** (Word).
+Cada opción tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
+
+```mermaid
+flowchart LR
+    A["PDF originales"] -->|"Anonimizar"| B["PDF anonimizados"]
+    A -->|"Anonimizar"| C["Tabla de consulta (.csv)<br/>se guarda aparte"]
+    B --> D["Informe en Word<br/>con [PERSONA 1], [NOTARIO 1]…"]
+    D -->|"Restaurar"| E["Informe con los datos reales"]
+    C -->|"Restaurar"| E
+```
+
+Para anonimizar:
 
 ```mermaid
 flowchart TD
@@ -143,8 +162,8 @@ arrástralos todos a la vez**. Se anonimizan juntos y el mismo dato lleva la mis
 si Juan Benito Gutiérrez es `[PERSONA 1]` en la escritura, también es `[PERSONA 1]` en la hoja de cotejo,
 aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repiten en todo el expediente.
 
-- **Códigos de documento.** Cada documento recibe un código corto: `E1`, `E2`… las escrituras y `HC1`,
-  `HC2`… las hojas de cotejo. Encima de la tabla se muestra a qué archivo corresponde cada código.
+- **Códigos de documento.** Cada documento recibe un código corto: `E1`, `E2`… las escrituras, `HC1`,
+  `HC2`… las hojas de cotejo e `I1`, `I2`… los informes. Encima de la tabla se muestra a qué archivo corresponde cada código.
 - **Revisar.** La tabla es una sola para todo el expediente. La columna *Documentos* indica en cuáles
   aparece cada dato (`E1 · HC1`, en negrita si está en más de uno) y *Páginas*, dónde (`E1: 1-3 · HC1: 1`).
   El filtro *En varios documentos* muestra solo los datos repetidos entre documentos.
@@ -158,6 +177,65 @@ aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repit
   documentos y páginas de cada dato.
 
 Con un solo documento todo funciona exactamente igual que antes.
+
+### Informes del OCP (comunicación de operativa)
+
+Los informes finales («Comunicación de operativa») se anonimizan igual que las escrituras: basta con
+cargarlos. El programa los reconoce solo y aplica reglas propias, porque en ellos los nombres no van
+precedidos de «Don» ni de fórmulas notariales:
+
+- **Tablas.** Intervinientes, personas relacionadas («- Representante: NOMBRE»), relación de documentos
+  («Informe de actividad para NOMBRE»), expedientes relacionados («Relacionado a través de NOMBRE, con
+  NIF») y personas por las que ha preguntado el SEPBLAC. Si un nombre no cabe en su celda y sigue en la
+  línea de abajo (o dos más abajo), se reconoce por la columna y se tapa entero.
+- **Notarios.** La lista inicial, «del Notario…», «D/.Dña…» y el nombre del archivo «Notario_…», aunque
+  esté partido o recortado.
+- **Texto corrido.** Personas que empiezan por un nombre de pila («Leopoldo…», «Ignacio…»), sus formas
+  cortas («Alejandro Betancourt», el primer apellido suelto) y sociedades por su forma (Corp, Ltd, Bank,
+  Group, Investments…). Todas las formas de una misma persona o sociedad comparten etiqueta.
+- **Expedientes y referencias:** `[EXPEDIENTE 1]` (12 cifras o D + 11 cifras), `[Nº ASUNTO 1]`,
+  `[REFERENCIA 1]`, número de protocolo, pasaportes sueltos y páginas web.
+- **Lugares:** `[LUGAR 1]` para países, comunidades y ciudades (Luxemburgo, Barbados, Comunidad de
+  Madrid…) y lo que sigue a «residentes en», «constituida en», «domiciliada en»… España no se tapa. Si no
+  quieres tapar los lugares, desmarca la categoría *Lugares*.
+- **Dirección bajo la firma** y **fechas de nacimiento** (en los informes sí se tapan).
+- **Se conservan** los rótulos de las tablas (Representante, Titular Real, Socios…), las leyes y órdenes
+  citadas, y las instituciones (SEPBLAC, Banco de España, Policía Nacional, Consejo General del Notariado).
+
+Revisa siempre la tabla antes de generar: en el texto libre puede quedar algún nombre poco habitual que
+no siga ninguna de estas pautas; se añade con *Añadir término*.
+
+### Restaurar un informe
+
+Un informe en Word (`.docx`) escrito con las etiquetas de los PDF anonimizados se puede restaurar: la
+aplicación lo restaura: cada etiqueta vuelve a ser el dato real. En la pantalla de inicio, pulsa
+**Restaurar informe**.
+
+1. **Cargar.** Arrastra el informe (`.docx`) y la tabla de consulta (`.csv`) que guardaste al anonimizar
+   los documentos en los que se basa (la de un solo documento o la del expediente). Opción *Resaltar los
+   datos restaurados*: cada dato real aparece con un fondo verde suave para comprobarlo de un vistazo.
+2. **Revisar.** La tabla muestra cada etiqueta encontrada en el informe, el dato real que la sustituirá y
+   cuántas veces aparece. Puedes desmarcar las que no quieras restaurar o cambiar el texto con doble clic.
+3. **Guardar.** Se crea una copia `<nombre>_restaurado.docx`; el informe original no se modifica. La
+   aplicación vuelve a leer la copia y comprueba que no queda ninguna etiqueta marcada.
+
+Cómo se escribe cada dato:
+- **Se mantiene el formato** del informe: si la etiqueta estaba en negrita, el nombre también. Se
+  restauran el texto, las tablas, los encabezados, los pies de página y las notas al pie.
+- **Nombres y lugares con mayúscula inicial**: "VADIM SKOSYRSKIY LAPTEV" se escribe "Vadim Skosyrskiy
+  Laptev"; "GASDA INVERSIONES, S.L.", "Gasda Inversiones, S.L.". Los DNI, IBAN, fechas y números quedan
+  tal cual. Si un dato aparecía de varias formas, se usa la más completa.
+- **Etiquetas escritas de otra forma** (`[Persona 1]`, `[ PERSONA 1 ]`, `[NOTARIA 1]` sin tilde): se
+  reconocen igual. También las abreviaturas `[*3]`.
+- **Etiquetas que no están en la tabla** (por ejemplo, una `[PERSONA 9]` mal escrita o una tabla de
+  otro documento): se dejan tal cual, resaltadas en amarillo, y se avisa.
+- **Etiquetas sin corchetes** ("la persona 2"): no se sustituyen, porque podrían ser texto normal; se
+  avisa para revisarlas.
+
+Solo se admite `.docx`. Un `.doc` antiguo hay que abrirlo en Word y guardarlo como `.docx`.
+
+> **Importante.** El informe restaurado contiene los datos reales: trátalo como confidencial, igual que la
+> tabla de consulta.
 
 
 
@@ -198,10 +276,14 @@ certificaciones catastrales, consultas, cheques) y el OCR comete errores, así q
 |---|---|
 | Copia de DNI, NIE, permiso de residencia o pasaporte (zona `<<<` o rótulos como *PERMISO DE RESIDENCIA*, *PASSPORT*) | Se tapa la página entera, foto incluida: `[COPIA DE DOCUMENTO DE IDENTIDAD]` |
 | Fichas *Rótulo: valor* (`Titular:`, `Documento:`, `Notario:`, `Localización:`, `Fdo:`…) | Se reconoce el rótulo aunque el OCR lo lea mal ("Hotárió" = Notario) y se tapa el valor |
-| Bloques de titularidad del Catastro o del Registro | Se tapan las líneas que siguen a *Titularidad* hasta la siguiente sección |
+| Valores de nombre mezclados con otras cosas (justificantes de transferencia, certificaciones) | Antes de dar el valor por persona: los rótulos («IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal», «Datos generales»), los valores vacíos («NOTPROVIDED») y los importes no se etiquetan, ni los rótulos que no llevan nombre («Referencia del ordenante», «Total gastos ordenante»); un banco con su oficina es `[SOCIEDAD n]`; lo que sigue al nombre («, con N.I.E. …», «(Apoderado)») se corta; el IBAN que sigue al nombre es `[IBAN n]` (también en minúsculas o con letras por cifras: «Es00…», «ESO0…»); con forma jurídica, aunque el OCR la lea «S L», «$ L» o pegada, es `[SOCIEDAD n]`; «NOTARIA 12 DE CIUDAD» es `[NOTARÍA n]` (con rótulo o sin él, partido en dos líneas o con las cifras dentro de la palabra); y se quitan los restos del OCR de los extremos y lo que sigue a otro rótulo de la misma línea («… Titulares: …», que se trata aparte) |
+| Bloques de titularidad del Catastro o del Registro | En las líneas que siguen a *Titularidad* se tapan los nombres (`[PERSONA n]`, uniendo las lecturas parecidas del OCR) y los domicilios con código postal; los rótulos de la tabla y la basura del OCR se dejan |
 | Nombres ya conocidos escritos de otra forma ("FROLOV Vitaly", "KARDO, HEDATI") | Se busca cada nombre y apellido por separado, en cualquier orden y con uno o dos caracteres mal leídos |
 | Hojas escaneadas en horizontal (cheques) | Si al derecho apenas salen palabras reales, se lee la página girada y la etiqueta se escribe en la dirección del texto |
 | Números de cuenta mal leídos | Cualquier secuencia de 10 cifras o más se tapa |
+| Un mismo dato leído de varias formas («BANCO EJEMPLO» y «BARCO EJEMPLO», «NOTARIA 12 DE CIUDAD» y «NOTARIA 72 DECIUDAD», un IBAN con una cifra mal) | Las lecturas que solo están en páginas OCR se unen a la sociedad, notaría o cuenta más parecida: una sola etiqueta. Un nombre leído igual que una sociedad conocida (sin la forma) pasa a ser esa sociedad. Las personas no se unen entre sí por parecido (dos hermanos pueden llamarse casi igual) |
+| Recuadro del notario arriba a la derecha de la primera página (en texto o como imagen) | Si es una imagen se lee por OCR. El nombre se une al notario del texto (`[NOTARIO 1]`) y la dirección, el teléfono, el correo y la web se tapan línea a línea; «NOTARIO» y «COPIA SIMPLE» se quedan. Los sellos (a la izquierda o en el centro, y los de cada página) no se tocan |
+| Filas de titulares del Catastro aunque el OCR no lea el encabezado *Titularidad* | Una línea con un nombre en mayúsculas seguido de un documento es una fila: nombre (`[PERSONA n]`, o `[SOCIEDAD n]` con forma jurídica), documento aunque esté mal leído y domicilio (también en la línea siguiente). Los organismos públicos (ayuntamientos, diputaciones) no son personas |
 
 Lo leído por OCR solo se busca en el resto del documento si es un nombre bien formado; lo demás se tapa
 únicamente donde aparece, para no arrastrar errores de lectura. Al verificar, las páginas escaneadas se
@@ -231,9 +313,17 @@ formulario:
   Mercantil, número del papel notarial y plaza del notario ("En Alicante, mi residencia").
 - **Domicilios**: "con domicilio en…", "vecino de…", "finca sita en…", "ubicación es en…", y cualquier
   "Calle/Avenida/Plaza… *Nombre*, número N", cortando en el punto final real (sin confundirlo con
-  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas.
+  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas. También donde empieza
+  otra cosa: "y D.N.I.", ", con CIF", ", en adelante", ", responde…", una línea de guiones o los rótulos que
+  el OCR pega detrás (Tel., Titularidad, Clase:…). Lo que va delante de la dirección ("social en", "a estos
+  efectos en", "en España a efectos de notificaciones:") no se tapa, y "domicilio social al actual en virtud
+  de escritura…" no es una dirección.
 - **Sociedades**: por su forma jurídica (S.A., S. L., SLU, S.A.U., Sociedad Limitada, Cooperativa de
-  Crédito…) y bancos y cajas aunque se citen sin ella. Se conservan Banco de España y similares.
+  Crédito…) y bancos y cajas aunque se citen sin ella. Se conservan Banco de España y similares. Si el
+  nombre va entre comillas (`"Nombre de la Sociedad SL"`, `«Nombre, S.L.»`, `“NOMBRE” S.L.`, `““NOMBRE SL”`),
+  todo lo de dentro es la denominación, conectores en minúscula incluidos, y se tapa con las comillas; con
+  y sin comillas, con y sin forma jurídica, comparte etiqueta. También formas extranjeras (LIMITED, LTD,
+  LLC, INC, PLC, GMBH, AG, B.V.…).
 - **Matrículas, permisos de residencia, pasaportes, teléfonos y correos.**
 - **Hojas de cotejo** (`core/detectores/formulario.py`): son formularios, así que no se leen como texto
   sino por geometría. Cada casilla (rectángulo blanco o con borde) se empareja con su rótulo, encima o a
@@ -241,6 +331,12 @@ formulario:
   adquisición, Vendedor/Comprador/Acreedor/Deudor/Hipotecante/Poderdante/Apoderado/Nombre/Razón social,
   documento, CP, nombre de vía, número, planta, puerta, municipio, provincia, datos registrales… Se
   conservan los rótulos, el tipo de vía, la nacionalidad, los importes y la fecha de nacimiento.
+- **Informes del OCP** (`core/detectores/informe.py`): se reconocen por «Comunicación de operativa». Las
+  tablas no tienen bordes, así que las columnas se deducen de la posición (x) de cada trozo de texto: un
+  nombre que sigue en la línea de abajo de su misma celda (alineada a la izquierda o centrada) se une al
+  de arriba, salvo que esa línea sea otra fila (lleva un tipo de interviniente) o, en las tablas, la
+  palabra hubiera cabido arriba. Los nombres sin «Don» se reconocen por su posición, por ir en
+  mayúsculas, por empezar por un nombre de pila (`detectores/listas.py`) o por la forma de la sociedad.
 
 Los huecos de plantilla (`*`, "la calle *") se descartan.
 
@@ -315,6 +411,8 @@ presente en el texto ni en los metadatos. Si quedara alguno, la aplicación lo m
 | [PyMuPDF](https://pymupdf.readthedocs.io/) (MuPDF) | Lectura del PDF con coordenadas de cada carácter, redacción real del texto y de los píxeles de las imágenes, escritura de etiquetas y limpieza de metadatos |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) (integrado en PyMuPDF) | OCR de las páginas escaneadas, con el [modelo de español](https://github.com/tesseract-ocr/tessdata) |
 | [PySide6](https://doc.qt.io/qtforpython/) (Qt 6) | Interfaz gráfica: ventana, arrastrar y soltar, tabla de revisión, trabajo en segundo plano (`QThread`) |
+| [lxml](https://lxml.de/) | Lectura y escritura del XML de los informes de Word (`.docx`) al restaurarlos, conservando su formato |
+| [python-docx](https://python-docx.readthedocs.io/) | Informes de Word ficticios para los tests (solo en desarrollo) |
 | Qt Style Sheets (`tema.qss`) | Estética de la interfaz: paleta azul, tarjetas, chips y botones |
 | `re`, `unicodedata` (biblioteca estándar) | Patrones de detección y normalización de mayúsculas y tildes |
 | [PyInstaller](https://pyinstaller.org/) | Empaquetado en un único `.exe` que incluye Python y todas las librerías |
@@ -344,6 +442,7 @@ datos se dejan de detectar, cuáles son nuevos y cuáles cambian de etiqueta.
 
 Modo sin interfaz (útil para pruebas): `AnonimizadorEscrituras.exe --anonimizar entrada.pdf [salida.pdf]`
 o, para un expediente, `AnonimizadorEscrituras.exe --expediente a.pdf b.pdf --carpeta salida`
+y, para restaurar un informe, `AnonimizadorEscrituras.exe --restaurar informe.docx tabla.csv [salida.docx]`
 (código de salida 0 = correcto, 1 = error, 2 = datos pendientes tras la verificación).
 
 ### Estructura
@@ -352,10 +451,11 @@ o, para un expediente, `AnonimizadorEscrituras.exe --expediente a.pdf b.pdf --ca
 src/anonimizador/
   core/documento.py      Texto del PDF con la posición de cada carácter (tolera texto justificado palabra a palabra)
   core/detectores/       Reglas por tipo de dato (personas, fechas, identificadores, registro…)
-                         y formulario.py para las hojas de cotejo
+                         formulario.py para las hojas de cotejo e informe.py para los informes del OCP
   core/analizador.py     Combina detectores, etiqueta de forma consistente y propaga a todo el documento
   core/correspondencias.py  Tabla de consulta etiqueta → dato real y exportación a CSV
   core/expediente.py     Varios documentos: búsqueda cruzada, vínculos entre documentos y numeración común
+  core/restaurador.py    Restaurar un informe de Word: etiquetas → datos reales con la tabla de consulta
   core/redactor.py       Elimina el texto (redacción real de PyMuPDF), escribe etiquetas y limpia metadatos
   core/verificador.py    Comprueba sobre el PDF final que no queda ningún dato
   gui/                   Interfaz PySide6 (tema.qss = estilo visual)
@@ -377,6 +477,6 @@ Para construirlo en local: `.\.venv\Scripts\pyinstaller anonimizador.spec` → `
 ### Licencias
 
 Usa [PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL-3.0) y [PySide6](https://doc.qt.io/qtforpython/) (LGPL-3.0).
-El motor Tesseract y su modelo de español tienen licencia Apache 2.0.
+El motor Tesseract y su modelo de español tienen licencia Apache 2.0; lxml, licencia BSD.
 Para uso interno no plantea problemas. Distribuir el ejecutable fuera de la empresa con el código cerrado
 requeriría una licencia comercial de PyMuPDF.

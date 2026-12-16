@@ -15,13 +15,15 @@ CATEGORIAS: dict[str, tuple[str, str]] = {
     "registro": ("Datos registrales", "Registro, tomo, libro, folio, finca, IDUFIR, CSV, protocolo"),
     "domicilios": ("Domicilios", "Domicilios, vecindad y situación de la finca"),
     "sociedades": ("Sociedades", "Denominación de sociedades intervinientes"),
-    "contacto": ("Contacto", "Teléfonos y correos electrónicos"),
+    "contacto": ("Contacto", "Teléfonos, correos electrónicos y páginas web"),
+    "expedientes": ("Expedientes", "Números de expediente, asunto y referencia (informes)"),
+    "lugares": ("Lugares", "Países, regiones y ciudades citados en los informes"),
     "manual": ("Manual", "Términos añadidos a mano"),
 }
 
 # Si dos hallazgos se solapan con la misma longitud, gana el de menor índice.
 PRIORIDAD = ["manual", "notario", "personas", "documentos", "bancarios", "catastro", "matriculas",
-             "registro", "sociedades", "fechas", "contacto", "domicilios"]
+             "registro", "expedientes", "sociedades", "fechas", "contacto", "domicilios", "lugares"]
 
 
 @dataclass

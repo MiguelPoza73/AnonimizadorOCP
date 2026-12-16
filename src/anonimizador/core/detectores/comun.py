@@ -30,6 +30,9 @@ PALABRAS_NO_NOMBRE = {
     "registrador", "registradora", "juez", "jueza", "magistrado", "magistrada", "letrado",
     "letrada", "secretario", "secretaria", "alcalde", "alcaldesa", "presidente", "presidenta",
     "director", "directora", "fiscal", "abogado", "abogada", "procurador", "procuradora",
+    # Verbos de la estipulación ("Don X VENDE Y TRANSMITE") y rótulos de fichas leídas por OCR.
+    "vende", "transmite", "compra", "adquiere", "cede", "dona", "otorga", "acepta", "declara", "manifiesta",
+    "datos", "generales", "adicionales", "presentacion", "presentación", "asiento",
 }
 
 _ABREVIATURAS = {"avda", "av", "avd", "pza", "pl", "ctra", "c", "cl", "pº", "p", "sr", "sra",

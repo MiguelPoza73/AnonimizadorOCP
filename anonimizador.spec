@@ -24,7 +24,7 @@ a = Analysis(
         # Vocabulario para reconocer si una página escaneada está girada.
         ("src/anonimizador/assets/palabras_es.txt", "anonimizador/assets"),
     ],
-    hiddenimports=["anonimizador.gui.ventana_principal"],
+    hiddenimports=["anonimizador.gui.ventana_principal", "lxml.etree"],
     excludes=EXCLUIR_QT + ["tkinter", "unittest", "pydoc", "PIL", "numpy"],
     cipher=block_cipher,
     noarchive=False,

@@ -94,9 +94,10 @@ def _partir(parrafo: str, max_car: int) -> list[list[str]]:
     return lineas
 
 
-def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3) -> Path:
+def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3, y_inicio: float = 70) -> Path:
     """Como Ghostscript en las escrituras reales: cada palabra es un objeto de texto
-    independiente y la justificación se consigue repartiendo el espacio entre palabras."""
+    independiente y la justificación se consigue repartiendo el espacio entre palabras.
+    `y_inicio`: dónde empieza el texto de la primera página (deja sitio a un membrete)."""
     ruta = Path(ruta)
     doc = pymupdf.open()
     parrafos = texto_escritura(datos)
@@ -110,7 +111,7 @@ def crear_escritura(ruta: str | Path, datos: dict = DATOS, repeticiones: int = 3
             if page is None or y > 770:
                 page = doc.new_page(width=596, height=842)
                 page.insert_text((290, 815), str(doc.page_count), fontname="cour", fontsize=10)
-                y = 70
+                y = y_inicio if doc.page_count == 1 else 70
             ultima = n == len(lineas) - 1
             ocupado = sum(len(w) for w in palabras) * ancho_car
             huecos = len(palabras) - 1
@@ -228,7 +229,7 @@ def crear_anexos_escaneados(ruta: str | Path) -> Path:
             "Hotario: ALBERTO FICTICIO NOTARIAL", "Localizacion: CALLE INVENTADA 12",
             "08022 BARCELONA", "Fax 932111222", "Comentarios: (Ninguno)"])
     pagina(["INFORMACION REGISTRAL", "Codigo Registro: 08123", "TITULARIDAD",
-            "OTRO TITULAR FICTICIO 87654321X", "CALLE FALSA 1 BARCELONA", "CARGAS PROPIAS",
+            "Apellidos Nombre / Razon social NIF Derecho", "FALSO PRUEBA ROBERTO 87654321X", "CALLE FALSA 1 BARCELONA", "CARGAS PROPIAS",
             "No hay cargas registradas"])
     cheque = doc.new_page(width=596, height=842)
     for k, linea in enumerate(["Banco Inventado, S.A.     Cheque Bancario", "Paguese por este cheque a:",
@@ -241,6 +242,75 @@ def crear_anexos_escaneados(ruta: str | Path) -> Path:
     doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))
     escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
              paginas=set(range(doc.page_count - 4, doc.page_count)))
+    return ruta
+
+
+# Membrete del notario (recuadro en la cabecera de la primera página, como imagen).
+MEMBRETE = ["ALBERTO FICTICIO NOTARIAL", "NOTARIO", "CALLE INVENTADA 12, 3", "Tlf. 93 111 22 33",
+            "08099 - CIUDADELA", "www.notariaficticia.com"]
+# IBAN ficticios (válidos) del justificante de transferencia.
+IBAN_ORDENANTE = iban_es("21000418450200051332")
+IBAN_BENEFICIARIO = iban_es("00491500051234567892")
+
+
+def _imagen_membrete(lineas: list[str]) -> pymupdf.Pixmap:
+    with pymupdf.open() as tmp:
+        hoja = tmp.new_page(width=230, height=110)
+        hoja.draw_rect(pymupdf.Rect(3, 3, 227, 107), color=(0, 0, 0), width=1.5)
+        for k, t in enumerate(lineas):
+            ancho = pymupdf.get_text_length(t, fontname="hebo", fontsize=10)
+            hoja.insert_text(((230 - ancho) / 2, 20 + 16 * k), t, fontname="hebo", fontsize=10)
+        return hoja.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+
+
+def crear_justificantes_escaneados(ruta: str | Path) -> Path:
+    """Escritura ficticia con el membrete del notario (imagen) en la primera página, seguida de una
+    certificación catastral y un justificante de transferencia escaneados. Reproducen lo que el OCR
+    leía como personas: rótulos («IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal»), el pie de
+    la notaría con restos de la línea, la sociedad con «S L» separado o mal leído («$ L») y un IBAN
+    en minúsculas con basura detrás."""
+    ruta = Path(ruta)
+    base = crear_escritura(ruta.with_name(ruta.stem + "_base.pdf"), repeticiones=1, y_inicio=170)
+    doc = pymupdf.open(base)
+    doc[0].insert_image(pymupdf.Rect(330, 25, 560, 135), pixmap=_imagen_membrete(MEMBRETE))
+    # Sello a la izquierda (no es el membrete: no se lee ni se tapa).
+    doc[0].insert_image(pymupdf.Rect(40, 25, 190, 80), pixmap=_imagen_membrete(["SELLO DE PRUEBA"]))
+    fuente = dict(fontname="helv", fontsize=12)
+
+    def pagina(lineas, x=60, y=90, salto=22):
+        page = doc.new_page(width=596, height=842)
+        for k, linea in enumerate(lineas):
+            page.insert_text((x, y + k * salto), linea, **fuente)
+
+    pagina(["CERTIFICACION CATASTRAL DESCRIPTIVA Y GRAFICA",
+            "Solicitante: NOTARIA 12 DE CIUDADELA. os del Catastro. Solo podra utilizarse",
+            "Finalidad: CERT", "Titularidad",
+            "Apellidos Nombre / Razon social : NIF/NIE Derecho Domicilio fiscal ; K 5",
+            "TRANSPORTES GALAICOS S L 100,00% de propiedad",
+            "La informacion que contiene el presente certificado solo podra utilizarse",
+            "NOTARIA 12 DE CIUDADELA ro. Solo podra utilizarse para el ejercicio de las competencias",
+            # El OCR parte el sello en dos rótulos.
+            "Solicitante: NOTARIA", "Finalidad: 12DECIUDADELA escritura publica",
+            # Fila de titulares sin el encabezado (el OCR no lo ha leído) y su domicilio en la línea siguiente.
+            "SANCHEZ DE OTERO ROSA X1234567L AV IMAGINADA 22",
+            "07999 CIUDADELA [PROVINCIA]"])
+    ordenante = agrupar(IBAN_ORDENANTE)
+    pagina(["ORDEN DE EMISION DE TRASPASOS",
+            "ORDENANTE: IBAN DEL ORDENANTE",
+            f"NOMBRE: TRANSPORTES GALAICOS $ L, {IBAN_ORDENANTE}",
+            "TITULARES",
+            "Z TRANSPORTES GALAICOS S L '",
+            "BENEFICIARIO: IBAN DEL BENEFICIARIO",
+            f"NOMBRE: BANCO IMAGINARIO S.A. {IBAN_BENEFICIARIO}",
+            "IMPORTE: 1.000,00 EUROS",
+            "Banco beneficiario: BANCO IMAGINARIO , OFICINA CENTRO",
+            "Referencia del ordenante: NOTPROVIDED",
+            "Total gastos ordenante: 13,00 EUR",
+            "Ordenante: Transportes Galaicos S L Titulares: Transportes Galaicos S L",
+            f"Iban del ordenante: Es{ordenante[2:]} p"])
+    doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))
+    escanear(ruta.with_name(ruta.stem + "_digital.pdf"), ruta, dpi=200,
+             paginas=set(range(doc.page_count - 2, doc.page_count)))
     return ruta
 
 
@@ -266,3 +336,146 @@ if __name__ == "__main__":
     destino = Path(args[0] if args else "escritura_ficticia.pdf")
     # --escaneada: la misma escritura, pero con las páginas como imágenes (para probar el OCR).
     print(crear_escritura_escaneada(destino) if "--escaneada" in sys.argv else crear_escritura(destino))
+
+
+def crear_informe(ruta: str | Path, parrafos: list[str | list[str]], encabezado: str = "",
+                  tabla: list[list[str]] | None = None) -> Path:
+    """Informe de Word (.docx) escrito con etiquetas. Un párrafo dado como lista se escribe en
+    varios fragmentos (runs), como hace Word al editar: ["Comparece [PERS", "ONA 1]"]. Los fragmentos
+    que empiezan por ** van en negrita."""
+    import docx  # python-docx: solo para las pruebas
+
+    d = docx.Document()
+    if encabezado:
+        d.sections[0].header.paragraphs[0].text = encabezado
+    for p in parrafos:
+        par = d.add_paragraph()
+        for trozo in ([p] if isinstance(p, str) else p):
+            run = par.add_run(trozo.removeprefix("**"))
+            run.bold = trozo.startswith("**")
+    if tabla:
+        t = d.add_table(rows=len(tabla), cols=len(tabla[0]))
+        for i, fila in enumerate(tabla):
+            for j, celda in enumerate(fila):
+                t.cell(i, j).text = celda
+    ruta = Path(ruta)
+    d.save(ruta)
+    return ruta
+
+
+# Informe del OCP («Comunicación de operativa») con datos ficticios y la maquetación real:
+# tablas sin bordes, nombres largos que siguen en la línea de abajo y celdas centradas.
+INFORME_OCP = {
+    "notario1": "Alberto Ficticio Notarial",
+    "notario2": "Rosa Supuesta-Inventada Prueba",
+    "acreedora": "LUCÍA EJEMPLO PRUEBAS",
+    "deudor": "MARCOS FICTICIO INVENTADO",
+    "representante": "HUGO SIMULADO CASO",
+    "sociedad": "ACME FICTICIA HOLDINGS LTD",
+    "socio": "Tomás Prueba Falsete",
+    "banco": "ZETA BANK (EUROPE) SE",
+    "dni1": dni(11111111), "dni2": dni(22222222), "dni3": dni(33333333),
+    "dni_n1": dni(44444444), "dni_n2": dni(55555555),
+    "pasaporte": "098765432X",
+    "expediente": "993099990001", "relacionado": "993099990002", "sepblac": "D01099990001",
+    "referencia": "4321/2019", "asunto": "1234-2021", "protocolo": "1234",
+    "web": "https://www.acme-ficticia.example/",
+}
+
+
+def crear_informe_ocp(ruta: str | Path, d: dict = INFORME_OCP) -> Path:
+    doc = pymupdf.open()
+    fuente = {"fontname": "helv", "fontsize": 8}
+
+    def linea(page, x, y, texto, centrado_en=None):
+        if centrado_en is not None:  # celda centrada: x es el centro de la columna
+            x = centrado_en - pymupdf.get_text_length(texto, **fuente) / 2
+        page.insert_text((x, y), texto, **fuente)
+
+    p = doc.new_page()
+    y = 40
+    for t in ["ÓRGANO CENTRALIZADO DE PREVENCIÓN DEL BLANQUEO (OCP)", "Consejo General del Notariado",
+              "COMUNICACIÓN DE OPERATIVA", f"Expedientes:{d['expediente']}",
+              "En virtud de lo establecido en el artículo 27.2 de la Ley 10/2010 de 28 de abril y en el "
+              "artículo 44.2.b)", "del Reglamento aprobado por RD 304/2014 de 5 de mayo, se remite en nombre "
+              "y por cuenta de los siguientes", "notarios:",
+              f"1. {d['dni_n1']} {d['notario1']}", f"2. {d['dni_n2']} {d['notario2']}", "Resumen:",
+              "Préstamo personal de Lucía Ejemplo Pruebas, residente en Luxemburgo, a Marcos Ficticio",
+              "Inventado, con la garantía de la sociedad ACME FICTICIA HOLDINGS LTD, constituida en Barbados.",
+              "Intervinientes y descripción en las operaciones comunicadas",
+              f"1.- PRÉSTAMO O CRÉDITO PERSONAL (Protocolo {d['protocolo']} - 2023 del Notario Rosa Supuesta-",
+              "Inventada Prueba)"]:
+        linea(p, 40, y, t)
+        y += 12
+    cols = (40, 200, 290, 360)
+    for x, t in zip(cols, ["Intervinientes", "Tipo", "Nº doc", "Persona(s) relacionada(s)"]):
+        linea(p, x, y, t)
+    y += 12
+    for x, t in zip(cols, [d["acreedora"], "Acreedor", d["dni1"], ""]):
+        linea(p, x, y, t)
+    y += 12
+    for x, t in zip(cols, ["MARCOS FICTICIO", "Deudor/acreditado", d["dni2"],
+                           "- Representante, Titular Real: HUGO"]):
+        linea(p, x, y, t)
+    y += 12
+    linea(p, cols[0], y, "INVENTADO")
+    linea(p, cols[3], y, f"SIMULADO CASO ( {d['dni3']} )")
+    y += 12
+    for x, t in zip(cols, [d["sociedad"], "Socios", "", ""]):
+        linea(p, x, y, t)
+    y += 12
+    for t in ["1) Con fecha 3 de marzo de 2023",
+              "Lucía Ejemplo es una empresaria, nacida el 22-02-1980, que opera junto a su socio Tomás Prueba",
+              "Falsete. Ejemplo ha usado Acme Ficticia Holdings Ltd para transferir fondos desde el banco",
+              f"{d['banco']}, filial en Frankfurt (Alemania). Hay peticiones de la Policía Nacional y una",
+              f"comunicación previa con número de asunto {d['asunto']}. Su web ({d['web']}) cita la",
+              "Orden HFP/115/2023. Representante y titular real, en la Comunidad de Madrid."]:
+        linea(p, 40, y, t)
+        y += 12
+
+    p = doc.new_page()
+    y = 40
+    linea(p, 40, y, "Relación de documentos que se adjuntan:")
+    y += 12
+    linea(p, 40, y, "Tipo documento")
+    linea(p, 0, y, "Nombre CTL", centrado_en=240)
+    linea(p, 300, y, "Descripción del documento")
+    y += 14
+    filas = [("Copia de protocolo", "F19otros1.pdf", [
+                f"Copia del documento Libro de protocolo general nº {d['protocolo']} de D/.Dña", "",
+                "Rosa Supuesta-Inventada Prueba de Madrid de 3 de marzo de 2023"]),
+             ("Informe de actividad-IUI", "F19otros2.xlsx", [
+                "Informe de actividad para LUCÍA EJEMPLO", "", f"PRUEBAS ( {d['dni1']} )"])]
+    for tipo, ctl, desc in filas:
+        linea(p, 300, y, desc[0])
+        linea(p, 40, y + 10, tipo)
+        linea(p, 0, y + 10, ctl, centrado_en=240)
+        linea(p, 300, y + 20, desc[2])
+        y += 34
+    # Notario comunicante: el nombre del archivo, centrado y partido en dos líneas.
+    linea(p, 0, y, "Notario_Alberto", centrado_en=240)
+    linea(p, 40, y + 10, "Notario Comunicante")
+    linea(p, 300, y + 10, f"Notario_{d['notario1']}")
+    linea(p, 0, y + 20, "Ficticio Notarial.txt", centrado_en=240)
+    y += 34
+    for t in ["Expedientes relacionados con este que han sido comunicados al SEPBLAC"]:
+        linea(p, 40, y, t)
+        y += 12
+    for x, t in zip((40, 120, 200), ["Expediente", "Fecha", "Motivo"]):
+        linea(p, x, y, t)
+    y += 12
+    for x, t in zip((40, 120, 200), [d["relacionado"], "01/02/2022",
+                                     f"Relacionado a través de {d['deudor']}, con Pasaporte"]):
+        linea(p, x, y, t)
+    linea(p, 200, y + 10, d["pasaporte"])
+    y += 24
+    linea(p, 40, y, "Personas incluidas en esta comunicación por las que el SEPBLAC ha solicitado información")
+    y += 12
+    for x, t in zip((40, 120, 300), [d["sepblac"], d["acreedora"], d["referencia"]]):
+        linea(p, x, y, t)
+    y += 24
+    linea(p, 40, y, "Firma Autorizada")
+    linea(p, 40, y + 12, "Área de Gestión y Planificación - SEPBLAC - Banco de España. c/ Alcalá, 48. 28014 Madrid")
+    ruta = Path(ruta)
+    doc.save(ruta)
+    return ruta

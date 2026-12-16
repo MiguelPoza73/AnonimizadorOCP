@@ -62,7 +62,35 @@ def _modo_expediente(args: list[str]) -> int:
     return 0 if all(r.correcto for r in resultados) else 2
 
 
+def _modo_restaurar(args: list[str]) -> int:
+    """AnonimizadorEscrituras.exe --restaurar informe.docx tabla.csv [salida.docx] [--sin-resaltar]
+    Sustituye las etiquetas del informe por los datos reales de la tabla de consulta.
+    Código de salida: 0 correcto, 1 error, 2 etiquetas pendientes tras la verificación."""
+    from pathlib import Path
+
+    from anonimizador.core.restaurador import analizar_informe, restaurar, ruta_restaurada_por_defecto
+
+    try:
+        posicionales = [a for a in args if not a.startswith("--")]
+        informe, tabla = Path(posicionales[0]), Path(posicionales[1])
+        salida = Path(posicionales[2]) if len(posicionales) > 2 else ruta_restaurada_por_defecto(informe)
+        rest = analizar_informe(informe, tabla)
+        res = restaurar(rest, salida, resaltar="--sin-resaltar" not in args)
+    except Exception as e:  # noqa: BLE001
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+    for f in rest.conocidas:
+        print(f"{f.etiqueta} -> {f.sustituto} ({f.veces})")
+    for aviso in rest.avisos:
+        print(f"AVISO: {aviso}")
+    print(f"{res.ruta_salida} · {res.sustituciones} sustituciones · "
+          f"{'verificación OK' if res.correcto else 'PENDIENTES: ' + ', '.join(res.pendientes)}")
+    return 0 if res.correcto else 2
+
+
 def main() -> int:
+    if len(sys.argv) >= 4 and sys.argv[1] == "--restaurar":
+        return _modo_restaurar(sys.argv[2:])
     if len(sys.argv) >= 3 and sys.argv[1] == "--expediente":
         return _modo_expediente(sys.argv[2:])
     if len(sys.argv) >= 3 and sys.argv[1] == "--anonimizar":

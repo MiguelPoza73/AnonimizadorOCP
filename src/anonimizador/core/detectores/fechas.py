@@ -53,7 +53,8 @@ def _es_nacimiento(doc: TextoDocumento, pos: int) -> bool:
     return bool(_NACIMIENTO.search(doc.plegado[max(0, pos - 70):pos]))
 
 
-def detectar_fechas(doc: TextoDocumento) -> list[Hallazgo]:
+def detectar_fechas(doc: TextoDocumento, nacimiento: bool = False) -> list[Hallazgo]:
+    """`nacimiento`: tapar también las fechas de nacimiento (en los informes sí identifican)."""
     res: list[Hallazgo] = []
     t = doc.plegado
     ocupado: list[tuple[int, int]] = []
@@ -63,13 +64,13 @@ def detectar_fechas(doc: TextoDocumento) -> list[Hallazgo]:
             if any(a < y and x < b for x, y in ocupado):
                 continue
             ocupado.append((a, b))  # también si se descarta: que no la recoja otro patrón
-            if _es_norma(doc, a) or _es_nacimiento(doc, a):
+            if _es_norma(doc, a) or (not nacimiento and _es_nacimiento(doc, a)):
                 continue
             res.append(Hallazgo("fechas", a, b, "[FECHA]", " ".join(m.group("v").split())))
     for m in _RE_FECHA_NUM.finditer(t):
         d, mes = int(m.group("d")), int(m.group("m"))
         if not (1 <= d <= 31 and 1 <= mes <= 12) or _es_norma(doc, m.start()) \
-                or _es_nacimiento(doc, m.start()):
+                or (not nacimiento and _es_nacimiento(doc, m.start())):
             continue
         res.append(Hallazgo("fechas", m.start("v"), m.end("v"), "[FECHA]", m.group("v")))
     return res

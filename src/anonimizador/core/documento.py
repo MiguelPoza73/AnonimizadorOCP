@@ -84,6 +84,9 @@ class TextoDocumento:
     paginas_sin_texto: list[int] = field(default_factory=list)  # ni texto digital ni OCR legible
     paginas_ocr: list[int] = field(default_factory=list)  # leídas por OCR (numeradas desde 1)
     giros: dict[int, int] = field(default_factory=dict)  # página (desde 0) leída girada → giro
+    # Líneas [ini, fin) del membrete de la primera página: el recuadro del notario arriba a la derecha,
+    # en texto digital o en una imagen (leída por OCR).
+    membrete: list[tuple[int, int]] = field(default_factory=list)
     plegado: str = ""
 
     def __post_init__(self) -> None:
@@ -94,9 +97,12 @@ class TextoDocumento:
     # ------------------------------------------------------------------ carga
     @classmethod
     def desde_pdf(cls, doc: pymupdf.Document, ocr: bool = False, forzar_ocr: set[int] | None = None,
-                  progreso=None, giros: dict[int, int] | None = None) -> "TextoDocumento":
+                  progreso=None, giros: dict[int, int] | None = None, membrete: bool | None = None
+                  ) -> "TextoDocumento":
         """`ocr`: leer por OCR las páginas sin texto digital. `forzar_ocr`: números de página
-        (desde 0) que se leen siempre por OCR (verificación de un PDF ya anonimizado)."""
+        (desde 0) que se leen siempre por OCR (verificación de un PDF ya anonimizado).
+        `membrete`: leer por OCR las imágenes de la cabecera de la primera página (por defecto,
+        si se usa OCR)."""
         from .ocr import ocr_disponible
 
         partes: list[str] = []
@@ -105,7 +111,9 @@ class TextoDocumento:
         con_ocr: list[int] = []
         leidas_giradas: dict[int, int] = {}
         forzar_ocr = forzar_ocr or set()
+        leer_membrete = (ocr if membrete is None else membrete) and ocr_disponible()
         ocr = (ocr or bool(forzar_ocr)) and ocr_disponible()
+        rangos_membrete: list[tuple[int, int]] = []
 
         def sep(s: str) -> None:
             partes.append(s)
@@ -119,6 +127,11 @@ class TextoDocumento:
                 giro = next((g.giro for l in lineas for _, g in l if g is not None and g.giro), 0)
                 if giro:
                     leidas_giradas[num] = giro
+            n_membrete = 0
+            if num == 0 and leer_membrete and num + 1 not in con_ocr:
+                cabecera = lineas_membrete(page)
+                n_membrete = len(cabecera)
+                lineas = cabecera + lineas
             if sum(len(l) for l in lineas) < 20:
                 sin_texto.append(num + 1)
             if progreso:
@@ -134,12 +147,16 @@ class TextoDocumento:
                 extrema = n == 0 or n == len(lineas) - 1
                 if extrema and _NUM_PAGINA.match(texto_linea) and (base > alto * 0.88 or base < alto * 0.1):
                     continue
+                inicio = len(glifos)
                 for c, g in linea:
                     partes.append(c)
                     glifos.append(g)
+                if n < n_membrete or (num == 0 and num + 1 not in con_ocr and _linea_en_membrete(page, linea)):
+                    rangos_membrete.append((inicio, len(glifos)))
                 sep("\n")
             sep("\n")
-        return cls("".join(partes), glifos, doc.page_count, sin_texto, con_ocr, leidas_giradas)
+        return cls("".join(partes), glifos, doc.page_count, sin_texto, con_ocr, leidas_giradas,
+                   membrete=rangos_membrete)
 
     # --------------------------------------------------------------- búsqueda
     def buscar(self, termino: str) -> list[tuple[int, int]]:
@@ -197,6 +214,53 @@ def lineas_ocr(page: pymupdf.Page, giro: int | None = None) -> list[list[tuple[s
         if p >= MIN_PALABRAS_GIRADA and p > 2 * puntos:
             return lineas  # ya se lee bien: no hace falta probar el otro sentido
     return mejor
+
+
+# Zona del membrete del notario: arriba a la derecha de la primera página.
+def en_zona_membrete(page_rect: pymupdf.Rect, x0: float, y1: float) -> bool:
+    return x0 >= page_rect.width * 0.55 and y1 <= page_rect.height * 0.3
+
+
+def _linea_en_membrete(page: pymupdf.Page, linea) -> bool:
+    """Línea de texto digital del recuadro del notario (arriba a la derecha de la primera página)."""
+    gs = [g for _, g in linea if g is not None]
+    return bool(gs) and en_zona_membrete(page.rect, min(g.x0 for g in gs), max(g.base for g in gs))
+
+
+def lineas_membrete(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]:
+    """Membrete del notario en la primera página: recuadro o sello con su nombre, dirección,
+    teléfono y web, que suele ser una imagen aunque el resto de la página sea texto digital.
+    Se leen por OCR las imágenes de la parte superior derecha de la página y cada carácter se
+    devuelve a su sitio en la página."""
+    from .ocr import DPI, palabras_reconocibles, textpage_ocr
+
+    res: list[list[tuple[str, Glifo | None]]] = []
+    zonas: list[pymupdf.Rect] = []
+    for info in page.get_image_info():
+        r = pymupdf.Rect(info["bbox"]) & page.rect
+        if r.is_empty or not en_zona_membrete(page.rect, r.x0, r.y1) or r.width < 40 or r.height < 15:
+            continue  # los sellos (a la izquierda o en el centro) no son el membrete
+        if any(r in z for z in zonas):
+            continue
+        zonas.append(r)
+        pix = page.get_pixmap(clip=r, dpi=DPI, colorspace=pymupdf.csGRAY)
+        with pymupdf.open() as tmp:
+            hoja = tmp.new_page(width=r.width, height=r.height)
+            hoja.insert_image(hoja.rect, pixmap=pix)
+            lineas = lineas_de_pagina(hoja, textpage_ocr(hoja))
+        lineas = [l for l in lineas if sum(c.isalnum() for c, _ in l) >= 3]
+        leido = _texto_lineas(lineas)
+        if sum(c.isalnum() for c in leido) < 6:
+            continue  # imagen sin texto (logotipo, firma)
+        if palabras_reconocibles(leido) < 1:
+            continue  # logotipo o sello que el OCR no sabe leer
+        for linea in lineas:
+            for _, g in linea:
+                if g is not None:
+                    g.pagina = page.number
+                    g.x0, g.x1, g.y0, g.y1, g.base = g.x0 + r.x0, g.x1 + r.x0, g.y0 + r.y0, g.y1 + r.y0, g.base + r.y0
+            res.append(linea)
+    return res
 
 
 def _lineas_ocr_girada(page: pymupdf.Page, giro: int) -> list[list[tuple[str, Glifo | None]]]:
