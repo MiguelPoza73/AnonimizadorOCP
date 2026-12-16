@@ -84,8 +84,8 @@ class TextoDocumento:
     paginas_sin_texto: list[int] = field(default_factory=list)  # ni texto digital ni OCR legible
     paginas_ocr: list[int] = field(default_factory=list)  # leídas por OCR (numeradas desde 1)
     giros: dict[int, int] = field(default_factory=dict)  # página (desde 0) leída girada → giro
-    # Líneas [ini, fin) leídas por OCR del membrete de la primera página (recuadro o sello del notario
-    # en una imagen sobre una página de texto digital).
+    # Líneas [ini, fin) del membrete de la primera página: el recuadro del notario arriba a la derecha,
+    # en texto digital o en una imagen (leída por OCR).
     membrete: list[tuple[int, int]] = field(default_factory=list)
     plegado: str = ""
 
@@ -151,7 +151,7 @@ class TextoDocumento:
                 for c, g in linea:
                     partes.append(c)
                     glifos.append(g)
-                if n < n_membrete:
+                if n < n_membrete or (num == 0 and num + 1 not in con_ocr and _linea_en_membrete(page, linea)):
                     rangos_membrete.append((inicio, len(glifos)))
                 sep("\n")
             sep("\n")
@@ -216,24 +216,30 @@ def lineas_ocr(page: pymupdf.Page, giro: int | None = None) -> list[list[tuple[s
     return mejor
 
 
-# Texto que representa un sello del membrete que el OCR no sabe leer (ocupa la imagen entera).
-SELLO = "SELLO DEL NOTARIO"
+# Zona del membrete del notario: arriba a la derecha de la primera página.
+def en_zona_membrete(page_rect: pymupdf.Rect, x0: float, y1: float) -> bool:
+    return x0 >= page_rect.width * 0.55 and y1 <= page_rect.height * 0.3
+
+
+def _linea_en_membrete(page: pymupdf.Page, linea) -> bool:
+    """Línea de texto digital del recuadro del notario (arriba a la derecha de la primera página)."""
+    gs = [g for _, g in linea if g is not None]
+    return bool(gs) and en_zona_membrete(page.rect, min(g.x0 for g in gs), max(g.base for g in gs))
 
 
 def lineas_membrete(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]:
     """Membrete del notario en la primera página: recuadro o sello con su nombre, dirección,
     teléfono y web, que suele ser una imagen aunque el resto de la página sea texto digital.
-    Se leen por OCR las imágenes de la parte superior de la página y cada carácter se devuelve
-    a su sitio en la página."""
+    Se leen por OCR las imágenes de la parte superior derecha de la página y cada carácter se
+    devuelve a su sitio en la página."""
     from .ocr import DPI, palabras_reconocibles, textpage_ocr
 
-    alto = page.rect.height
     res: list[list[tuple[str, Glifo | None]]] = []
     zonas: list[pymupdf.Rect] = []
     for info in page.get_image_info():
         r = pymupdf.Rect(info["bbox"]) & page.rect
-        if r.is_empty or r.y0 > alto * 0.3 or r.y1 > alto * 0.4 or r.width < 40 or r.height < 15:
-            continue
+        if r.is_empty or not en_zona_membrete(page.rect, r.x0, r.y1) or r.width < 40 or r.height < 15:
+            continue  # los sellos (a la izquierda o en el centro) no son el membrete
         if any(r in z for z in zonas):
             continue
         zonas.append(r)
@@ -247,12 +253,7 @@ def lineas_membrete(page: pymupdf.Page) -> list[list[tuple[str, Glifo | None]]]:
         if sum(c.isalnum() for c in leido) < 6:
             continue  # imagen sin texto (logotipo, firma)
         if palabras_reconocibles(leido) < 1:
-            # Sello circular o letra muy estilizada: el OCR solo saca letras sueltas. La imagen
-            # entera es el dato: una "línea" cuyos caracteres ocupan todo el rectángulo.
-            ancho = r.width / len(SELLO)
-            res.append([(c, Glifo(page.number, r.x0 + i * ancho, r.x0 + (i + 1) * ancho, r.y1, r.height, False,
-                                  r.y0, r.y1, True)) for i, c in enumerate(SELLO)])
-            continue
+            continue  # logotipo o sello que el OCR no sabe leer
         for linea in lineas:
             for _, g in linea:
                 if g is not None:

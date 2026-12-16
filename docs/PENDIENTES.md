@@ -1,28 +1,50 @@
 # Pendientes para próximas versiones
 
 Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
+En este archivo, solo datos inventados.
 
-## Sello circular del notario en las páginas escaneadas
+_No hay pendientes abiertos._
 
-No hace falta tapar los sellos de los notarios de cada página, elimina la etiqueta de sello de notario, solamente nos interesa tapar la información del notario que se encuentra en el recuadro de la primera página, parte superior derecha (YA HECHO).
+## Hecho
 
-## Formato de comillas para sociedades
+### 0.7.0-beta.5 (pruebas con los expedientes 1, 2 y 3)
 
-Hay sociedades que siguen sin reconocerse al estar entre comilladas, te pongo un par de ejemplos para que lo desarrolles.
-- ""GOLDMILLENNIUM INTERNATIONAL LIMITED"
-- "GOLDMILLENNIUM INTERNATIONAL LIMITED"
-- “GOLDMILLENNIUM INTERNATIONAL LIMITED”
-- ““GOLDMILLENNIUM INTERNATIONAL LIMITED”
+**Sello del notario.** Ya no hay etiqueta de sello. Solo se trata el recuadro del notario arriba a la derecha
+de la primera página, tanto si es una imagen (se lee por OCR) como si es texto: nombre, dirección, teléfono,
+correo y web, línea a línea. Los sellos de la izquierda, del centro y de cada página no se tocan.
 
+**Sociedades entre comillas con forma extranjera.** `""EMPRESA EJEMPLO INTERNATIONAL LIMITED"`,
+`"EMPRESA EJEMPLO INTERNATIONAL LIMITED"`, `“…”`, `““…”`: se reconocen LIMITED, LTD, LLC, INC, PLC, GMBH,
+AG, B.V.… y la misma etiqueta cubre la mención sin forma («EMPRESA EJEMPLO INTERNATIONAL», también cortada
+por el OCR).
 
-## Error de Etiquetación 
+**Otros datos etiquetados como personas (expediente 2, páginas OCR).** Datos inventados:
 
-Sigue detectando como personas a sociedades BANCO DE SABADEL, PORTAL NOUS  importes: 13 euros, 18 euros  notarias: Notaria, datos: Datos Generales, además de: NOTPROVIDED, NOTAR45IADEPALMA DEMALLORCA. Y todo esto lo etiqueta como personas independientes aunque no corresponda con esta etiqueta, sino que debería ser [SOCIEDAD X], [IMPORTE X] o [NOTARIA X]. 
-En las direcciones de las fincas también hay errores, en la parte del OCR.
-- Visible en los documentos de EXPEDIENTE 2
+| Leído por OCR | Ahora |
+|---|---|
+| `BANCO EJEMPLO , OFICINA CENTRO` | `[SOCIEDAD n]`, la misma que el banco en el texto |
+| `13,00 EUR` (tras «Total gastos ordenante») | Sin etiqueta: el rótulo no lleva nombre y los importes no son datos personales |
+| `Solicitante: NOTARIA` / `Finalidad: 12DECIUDAD`, `NOTAR12IADECIUDAD`, `NOT1A2 DRE ICIUDAD` | `[NOTARÍA n]`, una sola |
+| `Datos Generales`, `Datos adicionales`, `ADEUDAMOS EN CODIGO CUENTA`, `NOTPROVIDED` | Sin etiqueta (rótulos y valores vacíos) |
+| `NOMBRE APELLIDO, con N.I.E. …, titular con carácter…`, `APELLIDO, NOMBRE (Apoderado)` | Solo el nombre |
+| `[PROVINCIA]` y nombres de calle («AV NOMBRE APELLIDO 26») en la tabla del Catastro | Sin etiqueta de persona |
 
-Ligeros errores en el texto que anonimiza y etiqueta como domicilio, recoge más información de la necesaria.
-- Visible en el documento de EXPEDIENTE 1
+Además, los titulares del Catastro se leen aunque el OCR no lea el encabezado *Titularidad*: nombre,
+documento (aunque esté mal leído) y domicilio. Los organismos públicos no son personas.
 
-Ligeros errores en el texto que anonimiza y etiqueta como domicilio, recoge más información de la necesaria. Ejemplo: DOMICILIO 4: domicilio, responde personalmente y con carácter solidario e ilimitado... a partir de la coma no debería anonimizarlo.
-- Visible en el documento de EXPEDIENTE 3
+**Direcciones de las fincas (OCR).** La dirección del Catastro acaba en la provincia entre corchetes y en
+los rótulos que el OCR pega detrás (Titularidad, Clase:, Valor catastral…).
+
+**Domicilios que recogen de más (expedientes 1 y 3).** El domicilio acaba en «y D.N.I.», «, con CIF», «, en
+adelante», «, responde personalmente…», una línea de guiones o la línea siguiente si es otro «Rótulo:».
+No se tapa lo que va delante de la dirección («social en», «a estos efectos en»). Se ha corregido también
+un fallo por el que, si dos direcciones se solapaban, se perdía el trozo que solo cubría una de ellas.
+
+Pruebas: `tests/test_detectores.py` (comillas con LIMITED, final e inicio del domicilio, verbos tras el
+nombre) y `tests/test_ocr.py` (membrete en texto, sello de la izquierda, banco y rótulos del justificante,
+notaría partida, fila de titulares sin encabezado), con datos ficticios.
+
+### 0.7.0-beta.4
+
+Sociedades con el nombre entre comillas, datos de otros tipos que salían como personas en el OCR (rótulos,
+notaría, sociedad con «S L» mal leído, IBAN en minúsculas) y recuadro del notario de la primera página.

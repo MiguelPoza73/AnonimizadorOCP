@@ -51,6 +51,8 @@ _FORMA = re.compile(
     r"(?:SLU|SAU|SLL|SL|SA|SCP|SRL)(?![\w.])|"                      # sin puntos (solo en mayúsculas)
     r"S\.?\s?COOP\.?(?:\s?(?:AND|V|R|L)\.?)?(?!\w)|"
     r"E\.\s?F\.\s?C\.?(?!\w)|"
+    # Formas extranjeras: LIMITED, LTD, LLC, INC, PLC, GMBH, CORP
+    r"(?:LIMITED|Limited|LTD|Ltd|LLC|INC|Inc|PLC|GMBH|GmbH|CORP|Corp|CORPORATION|Corporation)\.?(?![\w])|"
     r"(?i:sociedad\s+(?:de\s+responsabilidad\s+limitada|limitada|an[óo]nima|cooperativa(?:\s+de\s+cr[ée]dito)?)"
     r"(?:\s+(?:unipersonal|laboral|profesional))?|"
     r"establecimiento\s+financiero\s+de\s+cr[ée]dito)(?!\w))")
@@ -81,7 +83,8 @@ _NO_DENOMINACION = {
     "acreedor", "deudor", "vendedor", "comprador", "poderdante", "sujetos", "sujeto",
     # rótulos de justificantes bancarios y certificaciones leídos por OCR
     "titular", "titulares", "cuenta", "contrato", "iban", "ordenante", "beneficiario", "certificacion",
-    "catastral", "usuario",
+    "catastral", "usuario", "cliente", "oficina", "sucursal", "agencia", "cualquieroficina", "contravalor",
+    "tipo", "fecha",
 }
 _CONECTORES_SOC = {"de", "del", "la", "las", "los", "y", "e", "&", "i", "d'", "l'"}
 _TOKEN_SOC = re.compile(r"[A-ZÁÉÍÓÚÑÜÇ0-9&][\wÁÉÍÓÚÑÜÇáéíóúñüç&'’.\-]*$|&$")
@@ -111,6 +114,8 @@ def _denominacion_antes(t: str, fin: int) -> int:
             break
         if sum(c.isdigit() for c in palabra) >= 5:
             break  # un NIF, una cuenta o un IBAN no forman parte del nombre
+        if re.fullmatch(r"[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?", palabra) and palabra.endswith("XXX"):
+            break  # código BIC ("BSABESBBXXX")
         # Fin de la frase anterior ("…A39000013. Vende PROMOCIONES…"), salvo iniciales ("J.P.").
         if palabra.endswith(".") and ini < fin and not re.fullmatch(r"(?:\w\.)+|\w{1,4}\.", palabra):
             break
@@ -221,6 +226,11 @@ def detectar_sociedades(doc: TextoDocumento) -> list[Hallazgo]:
             if k and (_FORMA.fullmatch(tok.group()) or re.search(r"\d", tok.group())):
                 tokens = tokens[:k + 1] if _FORMA.fullmatch(tok.group()) else tokens[:k]
                 break
+        # "BANCO EJEMPLO\nOficina CENTRO", "CAJA EJEMPLO Tipo": el nombre acaba antes.
+        for k, tok in enumerate(tokens):
+            if k and plegar(tok.group().strip(".,")).lower() in _NO_DENOMINACION - _CONECTORES_SOC - {"de", "del", "y", "e"}:
+                tokens = tokens[:k]
+                break
         while tokens and plegar(tokens[-1].group().strip(".,")).lower() in _NO_DENOMINACION:
             tokens.pop()
         if not tokens:
@@ -237,7 +247,8 @@ def detectar_sociedades(doc: TextoDocumento) -> list[Hallazgo]:
 
 # Denominación entre comillas, con la forma jurídica dentro o justo después de cerrarlas.
 _FORMA_FINAL = re.compile(r",?\s*(?:S\.?\s?L\.?(?:\s?[UL]\.?)?|S\.?\s?A\.?(?:\s?U\.?)?|SLU|SAU|SLL|SCP|SRL|"
-                          r"S\.?\s?COOP\.?|(?i:sociedad\s+(?:limitada|an[óo]nima)))$")
+                          r"S\.?\s?COOP\.?|(?i:sociedad\s+(?:limitada|an[óo]nima))|"
+                          r"(?i:limited|ltd|llc|inc|plc|gmbh|corp|corporation|b\.?v|n\.?v|ag|s\.?a\.?r\.?l|lda|s\.?p\.?a)\.?)$")
 _RE_ENTRECOMILLADA = re.compile(
     r"[“«\"]+(?P<n>[A-ZÁÉÍÓÚÑÜÇ0-9](?:[^“”«»\"\n]|\n(?!\s*\n)){1,100}?)[”»\"]"
     r"(?P<f>[ \t]*,?[ \t]*(?:S\.\s?L\.(?:\s?U\.)?|S\.\s?A\.(?:\s?U\.)?|SLU|SAU|SL|SA|S\.?L\.?U?|S\.?A\.?U?)(?![\w]))?")

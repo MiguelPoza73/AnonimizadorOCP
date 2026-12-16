@@ -54,7 +54,18 @@ _RE_COLINDANTE = re.compile(
     rf"(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})")
 
 _CORTES_DOMICILIO = (r";|\n\n|,\s*(?:y\s+)?(?:provist|con\s+D\.?\s?N|con\s+N\.?\s?I|titular|con\s+(?i:permiso|tarjeta|pasaporte)|"
-                     r"de\s+nacionalidad|nacid|con\s+documento)")
+                     r"de\s+nacionalidad|nacid|con\s+documento)|"
+                     # "… 1º 1ª y D.N.I. …", ", con CIF …", ", en adelante …", ", responde …", "-------"
+                     r",?\s*y\s+(?:D\.?\s?N\.?\s?I|C\.?\s?I\.?\s?F|N\.?\s?I\.?\s?[FE])\b|"
+                     r",\s*con\s+(?:C\.?\s?I\.?\s?F|N\.?\s?I\.?\s?F|el|la|los|las|arreglo|sujeci[oó]n)\b|"
+                     r",\s*(?:en\s+adelante|responde|en\s+su\s+calidad|actuando|interviene|quien|el\s+cual|la\s+cual)\b|"
+                     r"\s*-{4,}|"
+                     r"\n(?=[A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ./ ]{0,30}\s?:)|"  # la línea siguiente es otro "Rótulo: valor"
+                     # rótulos que el OCR pega detrás de la dirección (Catastro, notas registrales)
+                     r"\s+(?i:tel[ée]?f?(?:ono)?\.?\s*:?\s*\d|tlf|fax\b|titularidad|clase\s*:|apellidos|valor\s+catastral|"
+                     r"superficie|nota\s+informativa|copia\s+simple)")
+# Situación de la finca: además, la dirección del Catastro acaba en la provincia entre corchetes.
+_CORTES_FINCA = r";|\n\n|(?<=\])\s|" + _CORTES_DOMICILIO.split("|", 2)[2]
 
 
 # Cargos que preceden al nombre de administradores y representantes, a menudo sin "Don".
@@ -68,6 +79,7 @@ _RE_CARGO = re.compile(
     rf"(?:{TRATAMIENTO}\s+)?(?P<n>{NOMBRE})")
 # Palabras que delatan que lo capturado tras un cargo es una entidad y no una persona.
 _NO_PERSONA = {"banco", "caja", "caixa", "sociedad", "mercantil", "entidad", "compania", "consejo",
+               "datos", "generales", "adicionales", "situaciones", "especiales", "capital", "cargos",
                "administracion", "junta", "registro", "notario", "notaria", "ayuntamiento", "estado",
                "comunidad", "fundacion", "asociacion", "grupo", "credito", "financiera", "seguros",
                "unico", "unica", "solidario", "solidaria", "mancomunado", "mancomunada", "delegado",
@@ -222,10 +234,37 @@ def _datos_de_persona(doc: TextoDocumento, ini: int, fin: int, persona: str) -> 
     for m in _RE_DOMICILIO.finditer(texto, ini, fin):
         f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
         a, b = recortar(texto, m.end(), min(f, fin))
+        x = inicio_domicilio(texto, a, b)
+        if x is None:
+            continue
+        a, b = recortar(texto, x, b)
         if b - a >= 3 and tiene_contenido(texto[a:b]):
             res.append(Hallazgo("domicilios", a, b, "[DOMICILIO {persona}]",
                                 plegar(" ".join(texto[a:b].split())), persona=persona))
     return res
+
+
+# Lo que va entre "domicilio" y la dirección: "social en", "a estos efectos en", "en España a efectos de
+# notificaciones:", "Social :", "de pago", "de la parte deudora…, el de".
+_PREFIJO_DOMICILIO = re.compile(
+    r"(?i)(?:de\s+la\s+parte\b[^;]{0,160}?\bel\s+de\s+|de\s+pago\s+)?"
+    r"(?:(?:social|profesional|fiscal|habitual|especial)\s*:?\s+)?"
+    r"(?:(?:en\s+)?España\s+(?=a\s))?"
+    r"(?:a\s+(?:estos\s+|los\s+)?efectos(?:\s+de\s+(?:notificaci[oó]n(?:es)?|requerimientos)"
+    r"(?:\s+y\s+(?:notificaci[oó]n(?:es)?|requerimientos))?)?(?:\s+en\s+España)?\s*[:,]?\s*)?"
+    r"(?:en\s+)?")
+
+
+def inicio_domicilio(texto: str, a: int, b: int) -> int | None:
+    """Dónde empieza la dirección dentro de lo capturado tras "domicilio"; None si no es una dirección
+    ("domicilio social al actual en virtud de escritura…")."""
+    if re.match(r"(?i)fiscal\b(?!\s*(?:en\b|:))", texto[a:b]):
+        return None  # "Domicilio fiscal" como rótulo de la tabla de titulares del Catastro
+    m = _PREFIJO_DOMICILIO.match(texto, a, b)
+    ini = m.end() if m else a
+    if re.match(r"(?i)(?:al\s+)?actual\b", texto[ini:b]):
+        return None
+    return ini
 
 
 def detectar_domicilios(doc: TextoDocumento) -> list[Hallazgo]:
@@ -234,6 +273,10 @@ def detectar_domicilios(doc: TextoDocumento) -> list[Hallazgo]:
     for m in _RE_DOMICILIO.finditer(texto):
         f = fin_de_frase(texto, m.end(), 160, _CORTES_DOMICILIO)
         a, b = recortar(texto, m.end(), f)
+        ini = inicio_domicilio(texto, a, b)
+        if ini is None:
+            continue
+        a, b = recortar(texto, ini, b)
         frag = texto[a:b]
         # "su domicilio habitual" y similares no son direcciones.
         if b - a < 4 or not tiene_contenido(frag) or not re.search(r"\d|calle|c/|avda|avenida|plaza|paseo|carrer|pla[çc]a|passeig|camino|ronda|urbanizaci",
@@ -247,8 +290,10 @@ def detectar_domicilios(doc: TextoDocumento) -> list[Hallazgo]:
     # Situación de la finca.
     for m in re.finditer(r"\b(?:sita|situada|radicada|ubicada|sito|situado|ubicaci[óo]n\s+es)\s+en\s+(?:la\s+|el\s+)?|"
                          r"\blocalizaci[óo]n\s*:[\s\-]*(?=\S*\s*[A-ZÁÉÍÓÚÑ])", texto, re.I):
-        f = fin_de_frase(texto, m.end(), 200)
+        f = fin_de_frase(texto, m.end(), 200, _CORTES_FINCA)
         a, b = recortar(texto, m.end(), f)
+        if re.match(r"España\b", texto[a:b]):
+            continue  # "sita en España supera el importe…"
         if b - a >= 4 and tiene_contenido(texto[a:b]):
             res.append(Hallazgo("domicilios", a, b, "[DIRECCIÓN FINCA {n}]",
                                 plegar(" ".join(texto[a:b].split()))))

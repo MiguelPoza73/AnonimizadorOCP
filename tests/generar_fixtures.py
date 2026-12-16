@@ -273,6 +273,8 @@ def crear_justificantes_escaneados(ruta: str | Path) -> Path:
     base = crear_escritura(ruta.with_name(ruta.stem + "_base.pdf"), repeticiones=1, y_inicio=170)
     doc = pymupdf.open(base)
     doc[0].insert_image(pymupdf.Rect(330, 25, 560, 135), pixmap=_imagen_membrete(MEMBRETE))
+    # Sello a la izquierda (no es el membrete: no se lee ni se tapa).
+    doc[0].insert_image(pymupdf.Rect(40, 25, 190, 80), pixmap=_imagen_membrete(["SELLO DE PRUEBA"]))
     fuente = dict(fontname="helv", fontsize=12)
 
     def pagina(lineas, x=60, y=90, salto=22):
@@ -286,7 +288,12 @@ def crear_justificantes_escaneados(ruta: str | Path) -> Path:
             "Apellidos Nombre / Razon social : NIF/NIE Derecho Domicilio fiscal ; K 5",
             "TRANSPORTES GALAICOS S L 100,00% de propiedad",
             "La informacion que contiene el presente certificado solo podra utilizarse",
-            "NOTARIA 12 DE CIUDADELA ro. Solo podra utilizarse para el ejercicio de las competencias"])
+            "NOTARIA 12 DE CIUDADELA ro. Solo podra utilizarse para el ejercicio de las competencias",
+            # El OCR parte el sello en dos rótulos.
+            "Solicitante: NOTARIA", "Finalidad: 12DECIUDADELA escritura publica",
+            # Fila de titulares sin el encabezado (el OCR no lo ha leído) y su domicilio en la línea siguiente.
+            "SANCHEZ DE OTERO ROSA X1234567L AV IMAGINADA 22",
+            "07999 CIUDADELA [PROVINCIA]"])
     ordenante = agrupar(IBAN_ORDENANTE)
     pagina(["ORDEN DE EMISION DE TRASPASOS",
             "ORDENANTE: IBAN DEL ORDENANTE",
@@ -296,6 +303,9 @@ def crear_justificantes_escaneados(ruta: str | Path) -> Path:
             "BENEFICIARIO: IBAN DEL BENEFICIARIO",
             f"NOMBRE: BANCO IMAGINARIO S.A. {IBAN_BENEFICIARIO}",
             "IMPORTE: 1.000,00 EUROS",
+            "Banco beneficiario: BANCO IMAGINARIO , OFICINA CENTRO",
+            "Referencia del ordenante: NOTPROVIDED",
+            "Total gastos ordenante: 13,00 EUR",
             "Ordenante: Transportes Galaicos S L Titulares: Transportes Galaicos S L",
             f"Iban del ordenante: Es{ordenante[2:]} p"])
     doc.save(ruta.with_name(ruta.stem + "_digital.pdf"))

@@ -18,7 +18,7 @@ Todo el proceso se hace en el propio equipo: la aplicación no se conecta a inte
 | Dato | Se sustituye por |
 |---|---|
 | Personas: comparecientes, cónyuges, administradores, apoderados, representantes, anteriores titulares, colindantes | `[PERSONA 1]`, `[PERSONA 2]`… |
-| Notario, notaría y plaza del notario (también el membrete o sello de la primera página) | `[NOTARIO 1]`, `[NOTARÍA 1]`, `[RESIDENCIA NOTARIO 1]`, `[SELLO NOTARIO 1]` |
+| Notario, notaría y plaza del notario (también el recuadro del notario arriba a la derecha de la primera página) | `[NOTARIO 1]`, `[NOTARÍA 1]`, `[RESIDENCIA NOTARIO 1]` |
 | DNI, NIE, NIF, pasaporte, permiso de residencia | `[DNI PERSONA 1]`, `[NIE PERSONA 2]`, `[NIF 1]`, `[PASAPORTE 1]` |
 | Domicilios, direcciones, municipio, código postal | `[DOMICILIO PERSONA 1]`, `[DIRECCIÓN FINCA 1]`, `[MUNICIPIO 1]`, `[CP 1]` |
 | Sociedades y bancos (S.A., S.L., S.L.U., Sociedad Limitada, Banco…, Caja…), también entre comillas | `[SOCIEDAD 1]` |
@@ -276,13 +276,14 @@ certificaciones catastrales, consultas, cheques) y el OCR comete errores, así q
 |---|---|
 | Copia de DNI, NIE, permiso de residencia o pasaporte (zona `<<<` o rótulos como *PERMISO DE RESIDENCIA*, *PASSPORT*) | Se tapa la página entera, foto incluida: `[COPIA DE DOCUMENTO DE IDENTIDAD]` |
 | Fichas *Rótulo: valor* (`Titular:`, `Documento:`, `Notario:`, `Localización:`, `Fdo:`…) | Se reconoce el rótulo aunque el OCR lo lea mal ("Hotárió" = Notario) y se tapa el valor |
-| Valores de nombre mezclados con otras cosas (justificantes de transferencia, certificaciones) | Antes de dar el valor por persona: los rótulos («IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal») no se etiquetan; el IBAN que sigue al nombre es `[IBAN n]` (también en minúsculas o con letras por cifras: «Es00…», «ESO0…»); con forma jurídica, aunque el OCR la lea «S L», «$ L» o pegada, es `[SOCIEDAD n]`; «NOTARIA 12 DE CIUDAD» es `[NOTARÍA n]` (con rótulo o sin él); y se quitan los restos del OCR de los extremos y lo que sigue a otro rótulo de la misma línea («… Titulares: …», que se trata aparte) |
+| Valores de nombre mezclados con otras cosas (justificantes de transferencia, certificaciones) | Antes de dar el valor por persona: los rótulos («IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal», «Datos generales»), los valores vacíos («NOTPROVIDED») y los importes no se etiquetan, ni los rótulos que no llevan nombre («Referencia del ordenante», «Total gastos ordenante»); un banco con su oficina es `[SOCIEDAD n]`; lo que sigue al nombre («, con N.I.E. …», «(Apoderado)») se corta; el IBAN que sigue al nombre es `[IBAN n]` (también en minúsculas o con letras por cifras: «Es00…», «ESO0…»); con forma jurídica, aunque el OCR la lea «S L», «$ L» o pegada, es `[SOCIEDAD n]`; «NOTARIA 12 DE CIUDAD» es `[NOTARÍA n]` (con rótulo o sin él, partido en dos líneas o con las cifras dentro de la palabra); y se quitan los restos del OCR de los extremos y lo que sigue a otro rótulo de la misma línea («… Titulares: …», que se trata aparte) |
 | Bloques de titularidad del Catastro o del Registro | En las líneas que siguen a *Titularidad* se tapan los nombres (`[PERSONA n]`, uniendo las lecturas parecidas del OCR) y los domicilios con código postal; los rótulos de la tabla y la basura del OCR se dejan |
 | Nombres ya conocidos escritos de otra forma ("FROLOV Vitaly", "KARDO, HEDATI") | Se busca cada nombre y apellido por separado, en cualquier orden y con uno o dos caracteres mal leídos |
 | Hojas escaneadas en horizontal (cheques) | Si al derecho apenas salen palabras reales, se lee la página girada y la etiqueta se escribe en la dirección del texto |
 | Números de cuenta mal leídos | Cualquier secuencia de 10 cifras o más se tapa |
 | Un mismo dato leído de varias formas («BANCO EJEMPLO» y «BARCO EJEMPLO», «NOTARIA 12 DE CIUDAD» y «NOTARIA 72 DECIUDAD», un IBAN con una cifra mal) | Las lecturas que solo están en páginas OCR se unen a la sociedad, notaría o cuenta más parecida: una sola etiqueta. Un nombre leído igual que una sociedad conocida (sin la forma) pasa a ser esa sociedad. Las personas no se unen entre sí por parecido (dos hermanos pueden llamarse casi igual) |
-| Membrete del notario en la primera página (recuadro o sello como imagen, en la cabecera de una página digital) | Se leen por OCR las imágenes de la cabecera: el nombre se une al notario del texto (`[NOTARIO 1]`), y la dirección, el teléfono, el correo y la web se tapan línea a línea; la palabra «NOTARIO» se queda. Si el OCR no sabe leerlo (sello circular), se tapa la imagen entera: `[SELLO NOTARIO 1]` |
+| Recuadro del notario arriba a la derecha de la primera página (en texto o como imagen) | Si es una imagen se lee por OCR. El nombre se une al notario del texto (`[NOTARIO 1]`) y la dirección, el teléfono, el correo y la web se tapan línea a línea; «NOTARIO» y «COPIA SIMPLE» se quedan. Los sellos (a la izquierda o en el centro, y los de cada página) no se tocan |
+| Filas de titulares del Catastro aunque el OCR no lea el encabezado *Titularidad* | Una línea con un nombre en mayúsculas seguido de un documento es una fila: nombre (`[PERSONA n]`, o `[SOCIEDAD n]` con forma jurídica), documento aunque esté mal leído y domicilio (también en la línea siguiente). Los organismos públicos (ayuntamientos, diputaciones) no son personas |
 
 Lo leído por OCR solo se busca en el resto del documento si es un nombre bien formado; lo demás se tapa
 únicamente donde aparece, para no arrastrar errores de lectura. Al verificar, las páginas escaneadas se
@@ -312,12 +313,17 @@ formulario:
   Mercantil, número del papel notarial y plaza del notario ("En Alicante, mi residencia").
 - **Domicilios**: "con domicilio en…", "vecino de…", "finca sita en…", "ubicación es en…", y cualquier
   "Calle/Avenida/Plaza… *Nombre*, número N", cortando en el punto final real (sin confundirlo con
-  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas.
+  abreviaturas como "Avda." o "nº.") o en el siguiente encabezado en mayúsculas. También donde empieza
+  otra cosa: "y D.N.I.", ", con CIF", ", en adelante", ", responde…", una línea de guiones o los rótulos que
+  el OCR pega detrás (Tel., Titularidad, Clase:…). Lo que va delante de la dirección ("social en", "a estos
+  efectos en", "en España a efectos de notificaciones:") no se tapa, y "domicilio social al actual en virtud
+  de escritura…" no es una dirección.
 - **Sociedades**: por su forma jurídica (S.A., S. L., SLU, S.A.U., Sociedad Limitada, Cooperativa de
   Crédito…) y bancos y cajas aunque se citen sin ella. Se conservan Banco de España y similares. Si el
   nombre va entre comillas (`"Nombre de la Sociedad SL"`, `«Nombre, S.L.»`, `“NOMBRE” S.L.`, `““NOMBRE SL”`),
   todo lo de dentro es la denominación, conectores en minúscula incluidos, y se tapa con las comillas; con
-  y sin comillas, con y sin forma jurídica, comparte etiqueta.
+  y sin comillas, con y sin forma jurídica, comparte etiqueta. También formas extranjeras (LIMITED, LTD,
+  LLC, INC, PLC, GMBH, AG, B.V.…).
 - **Matrículas, permisos de residencia, pasaportes, teléfonos y correos.**
 - **Hojas de cotejo** (`core/detectores/formulario.py`): son formularios, así que no se leen como texto
   sino por geometría. Cada casilla (rectángulo blanco o con borde) se empareja con su rótulo, encima o a

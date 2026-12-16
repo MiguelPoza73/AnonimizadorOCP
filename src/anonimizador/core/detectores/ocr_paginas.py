@@ -11,11 +11,12 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from ..documento import SELLO, TextoDocumento, plegar
+from ..documento import TextoDocumento, plegar
 from ..entidades import Entidad, Hallazgo
 from .identificadores import compactar, tipo_documento
 from .listas import LUGARES
-from .registro import _FORMA
+from .personas import _CORTES_DOMICILIO
+from .registro import _FORMA, _RE_BANCO
 
 
 # ----------------------------------------------------------------------- utilidades
@@ -116,6 +117,10 @@ for _tipo, _lista in {
     "registro": ["codigo de registro", "codigo registro", "codi de registre", "cru", "idufir", "csv",
                  "codigo seguro de verificacion", "finca", "protocolo", "numero de protocolo"],
     "catastro": ["referencia catastral", "ref catastral"],
+    # Rótulos que acaban como uno de nombre ("… ordenante") pero cuyo valor no es un dato personal.
+    "nada": ["referencia del ordenante", "referencia del beneficiario", "referencia", "total gastos ordenante",
+             "total gastos beneficiario", "gastos ordenante", "gastos beneficiario", "importe", "concepto",
+             "total adeudado", "total abonado", "estado", "finalidad"],
     "iban": ["iban", "iban del ordenante", "iban del beneficiario", "iban ordenante", "iban beneficiario",
              "numero de cuenta", "cuenta de cargo", "cuenta de abono", "ccc", "cuenta"],
 }.items():
@@ -129,7 +134,8 @@ _ETIQUETA = {
     "catastro": ("catastro", "[REF. CATASTRAL {n}]"),
 }
 # Valores que no son datos ("(Ninguno)", "La persona no tiene los datos…").
-_VALOR_VACIO = re.compile(r"^\W*(?:ninguno|ninguna|no consta|sin datos|la persona no tiene|n/?a)?\W*$|"
+_VALOR_VACIO = re.compile(r"^\W*(?:ninguno|ninguna|no consta|sin datos|la persona no tiene|n/?a|not ?provided|"
+                          r"no disponible)?\W*$|"
                           r"^\W*la persona no tiene", re.I)
 
 
@@ -211,6 +217,10 @@ def _linea_sin_rotulo(texto: TextoDocumento, a: int, b: int) -> Hallazgo | None:
     if 8 <= len(linea) <= 100 and _CP.search(linea) and sum(c.isalpha() for c in linea) >= 4:
         numeros = re.findall(r"\d+", linea)
         if _VIA_OCR.search(plegar(linea)) or ("," in linea and len(numeros) >= 2):
+            corte = re.compile(_CORTES_DOMICILIO).search(texto.texto, a, b)  # ", con CIF …", ", en su calidad de"
+            if corte:
+                b = corte.start()
+                linea = texto.texto[a:b]
             ini = a + len(linea) - len(linea.lstrip())
             return Hallazgo("domicilios", ini, b, "[DIRECCIÓN {n}]", plegar(" ".join(linea.split())),
                             valor=" ".join(linea.split()), propagar=False)
@@ -230,12 +240,14 @@ def detectar_rotulos_ocr(texto: TextoDocumento) -> list[Hallazgo]:
                     res.append(h)
                 continue
             tipo = _tipo_rotulo(linea[:m.start()])
-            if tipo is None:
+            if tipo is None or tipo == "nada":
                 continue
             va = a + m.end()
             while va < b and texto.texto[va] in " \t.":
                 va += 1
             vb = b
+            if tipo == "direccion" and re.match(r"(?i)fiscal\b", texto.texto[va:vb]):
+                continue  # cabecera de la tabla del Catastro ("… NIF Domicilio fiscal")
             if va >= vb:
                 # "expedida por:" con el nombre en la línea siguiente (si no es otro rótulo).
                 if k + 1 >= len(lineas) or tipo not in ("persona", "notario", "direccion"):
@@ -258,15 +270,24 @@ def detectar_rotulos_ocr(texto: TextoDocumento) -> list[Hallazgo]:
 _IBAN_OCR = re.compile(r"(?<![A-Za-z0-9])[Ee][Ss][0-9OoGgBb]{2}(?:[ \t]?[0-9Oo]){14,26}(?![0-9])")
 _CIFRAS_CUENTA = re.compile(r"(?<![\dA-Za-z])\d(?:[ \t]?\d){9,}(?!\d)")
 # Sello o pie de la notaría: "NOTARIA 12 DE CIUDAD", "Notaría nº 12 de Ciudad" (con o sin espacios).
-_RE_NOTARIA = re.compile(r"(?<!\w)NOTAR[IÍ]A[ \t]+(?:N(?:[º°o]|UM(?:ERO)?)?\.?[ \t]*)?\d{1,3}[ \t]*DE[ \t]*"
-                         r"[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", re.I)
+_RE_NOTARIA = re.compile(r"(?<!\w)(?:NOTAR[IÍ]A[ \t]+(?:N(?:[º°o]|UM(?:ERO)?)?\.?[ \t]*)?\d{1,3}|"
+                         r"NOTAR\d{1,3}[IÍ]A)[ \t]*DE[ \t]*[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}", re.I)
+# "Solicitante: NOTARIA" / "Finalidad: 12DECIUDAD …": el OCR parte el sello en dos líneas.
+_RE_NOTARIA_PARTIDA = re.compile(r"(?<!\w)(?P<a>NOTAR[IÍ]A)[ \t]*\n[^\n:;]{0,25}[:;][ \t]*"
+                                 r"(?P<b>\d{1,3}[ \t]*DE[ \t]*[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{2,})", re.I)
 # Forma jurídica al final, como la lee el OCR: "S L", "$ L", "5 L", "8 L", "S.L", "SL.", "S,A."…
 _FORMA_OCR = re.compile(r"(?:^|[\s,])(?:[S$58][ \t]*[.,]?[ \t]*[LA]\.?|S\.?L\.?U\.?|S\.?A\.?U\.?|SLU|SAU)\W*$")
 # Palabras de rótulos de tablas y justificantes que el OCR deja junto al valor.
 _PALABRAS_ROTULO = ["iban", "ordenante", "beneficiario", "nif", "nie", "derecho", "domicilio", "fiscal",
                     "nombre", "apellidos", "razon", "social", "titular", "titulares", "cuenta", "importe",
-                    "concepto", "referencia", "sucursal", "fecha", "categoria", "pago", "emitida", "porcentaje"]
-_ENLACES_ROTULO = {"de", "del", "la", "el", "y", "en"}
+                    "concepto", "referencia", "sucursal", "fecha", "categoria", "pago", "emitida", "porcentaje",
+                    "datos", "generales", "adicionales", "informativos", "notaria", "adeudamos", "abonamos",
+                    "codigo", "presentacion", "asiento", "oficina", "entidad", "banco", "bancaria"]
+_ENLACES_ROTULO = {"de", "del", "la", "el", "y", "en", "a"}
+# Lo que sigue al nombre y ya no es nombre: ", con N.I.E. …", ", titular con carácter…", "(Apoderado)".
+_FIN_NOMBRE = re.compile(r"(?i)\s*[\(\[]|,?\s+(?:con|titular|mayor|vecin[oa]|provist[oa]|nacid[oa]|casad[oa]|"
+                         r"solter[oa]|viud[oa]|divorciad[oa]|de\s+nacionalidad)\b")
+_IMPORTE = re.compile(r"(?i)^\W*[\d.,\s]+\W*(?:eur(?:os)?|€)?\W*$")
 
 
 def _es_rotulo(valor: str) -> bool:
@@ -337,6 +358,21 @@ def _sociedad_ocr(texto: TextoDocumento, a: int, b: int) -> Hallazgo | None:
                     valor=" ".join(texto.texto[a:b].split()), propagar=False)
 
 
+def _banco_ocr(texto: TextoDocumento, a: int, b: int) -> Hallazgo | None:
+    """"BANCO EJEMPLO , OFICINA CENTRO" (banco y oficina): es una sociedad, con la clave del banco."""
+    m = _RE_BANCO.match(texto.texto, a, b)
+    if m is None:
+        return None
+    nucleo = " ".join(_FORMA.sub(" ", m.group("v")).split()).strip(" ,.")
+    tokens = nucleo.split()
+    while tokens and plegar(tokens[-1]).lower() in ("de", "del", "la", "y"):
+        tokens.pop()
+    if len(tokens) < 2:
+        return None
+    return Hallazgo("sociedades", a, b, "[SOCIEDAD {n}]", plegar(" ".join(tokens)).lower(),
+                    valor=" ".join(texto.texto[a:b].split()), propagar=False)
+
+
 def _hallazgos_valor(texto: TextoDocumento, tipo: str, a: int, b: int) -> list[Hallazgo]:
     """Valor de un rótulo. Los de nombre se limpian antes de darlos por persona: el OCR mezcla
     en la misma línea otros rótulos ("IBAN DEL ORDENANTE"), el IBAN, la notaría y restos."""
@@ -348,6 +384,10 @@ def _hallazgos_valor(texto: TextoDocumento, tipo: str, a: int, b: int) -> list[H
     m = _RE_NOTARIA.search(t, a, b)
     if m:
         return [_hallazgo_notaria(texto, m.start(), m.end())]
+    if re.match(r"(?i)NOT\S{0,5}\d", t[a:b].lstrip()):
+        # El sello de la notaría tan mal leído que no se reconoce ("NOT1A2 DRE ICIUDAD DEPROVINCIA").
+        x, y = _recortar_restos(t, a, b)
+        return [_hallazgo_notaria(texto, x, y)] if y > x else []
     # Otro rótulo en la misma línea ("… S L Titulares: …"): el valor acaba ahí.
     m = re.search(r"\s([A-Za-zÁÉÍÓÚÑáéíóúñ]{3,})[ \t]*[:;]", t[a:b])
     if m and m.start() > 2:
@@ -366,10 +406,13 @@ def _hallazgos_valor(texto: TextoDocumento, tipo: str, a: int, b: int) -> list[H
     m = re.search(r"(?i)(?<![\w])(?:iban|nif|nie|dni|cif)(?![\w])", t[a:b])
     if m:
         b = a + m.start()
+    m = _FIN_NOMBRE.search(t, a, b)
+    if m and m.start() > a + 2:
+        b = m.start()
     a, b = _recortar_restos(t, a, b)
-    if b <= a or _es_rotulo(t[a:b]):
-        return res
-    soc = _sociedad_ocr(texto, a, b)
+    if b <= a or _es_rotulo(t[a:b]) or _IMPORTE.match(t[a:b]):
+        return res  # rótulos, importes ("13,00 EUR") y valores vacíos no son nombres
+    soc = _sociedad_ocr(texto, a, b) or _banco_ocr(texto, a, b)
     if soc is not None:
         return res + [soc]
     h = _hallazgo_valor(texto, tipo, a, b)
@@ -382,12 +425,15 @@ def detectar_notarias_ocr(texto: TextoDocumento) -> list[Hallazgo]:
     for pa, pb in list(rangos_paginas_ocr(texto).values()) + texto.membrete:
         for m in _RE_NOTARIA.finditer(texto.texto, pa, pb):
             res.append(_hallazgo_notaria(texto, m.start(), m.end()))
+        for m in _RE_NOTARIA_PARTIDA.finditer(texto.texto, pa, pb):
+            clave = "notaria:" + _normalizar(m.group("a") + m.group("b"))
+            for g in ("a", "b"):
+                res.append(Hallazgo("notario", m.start(g), m.end(g), "[NOTARÍA {n}]", clave,
+                                    valor=" ".join((m.group("a") + " " + m.group("b")).split()), propagar=False))
     return res
 
 
 # -------------------------------------------------------- 3) bloques de titularidad
-_ENCABEZADO_TITULAR = ["titularidad", "titularidad principal", "datos titular", "datos del titular",
-                       "titulares", "titular registral"]
 _FIN_BLOQUE = ["construccion", "parcela", "cargas", "datos descriptivos", "datos catastrales",
                "relacion de parcelas", "superficie", "cargas procedencia", "cargas propias",
                "informacion de recepcion", "asientos pendientes"]
@@ -400,7 +446,7 @@ _NO_NOMBRE_TITULAR = ["nota", "simple", "informativa", "finca", "registro", "reg
                       "cargas", "notaria", "principal", "datos", "porcentaje", "participacion", "usufructo",
                       "nuda", "privativo", "ganancial", "inscripcion", "calle", "avenida", "plaza", "parcela"]
 _MAYUS_OCR = r"(?<![\w\-])[A-ZÁÉÍÓÚÑÜ][A-ZÁÉÍÓÚÑÜ\-]{2,}(?![\w])"
-_RE_PALABRAS_MAYUS = re.compile(rf"{_MAYUS_OCR}(?:[ \t]+{_MAYUS_OCR})+")
+_RE_PALABRAS_MAYUS = re.compile(rf"{_MAYUS_OCR}(?:[ \t]+(?:(?:DE|DEL|LA|Y)[ \t]+)?{_MAYUS_OCR})+")
 
 
 def _es_palabra_de_tabla(palabra: str) -> bool:
@@ -408,46 +454,148 @@ def _es_palabra_de_tabla(palabra: str) -> bool:
     return any(_parecido(n, p) >= 0.8 for p in _NO_NOMBRE_TITULAR) or n in LUGARES
 
 
+# Encabezado del bloque, en cualquier parte de la línea: el OCR lo mezcla con la columna de al lado
+# ("CL INVENTADA 7 , CIUDAD [PROVINCIA] É SS |] Titularidad principal $"); también la cabecera de la tabla.
+_RE_ENCABEZADO = re.compile(r"(?i)titul\w{0,3}r\w{0,2}dad|\btitulares\b|datos\s+(?:del\s+)?titular|"
+                            r"titular\s+registral|apellidos\s+nombre")
+# Documento de la fila, aunque el OCR lo lea mal ("XO888292X", "Ya236823F", "857591075").
+_DOC_FILA = re.compile(r"(?<![\w])[A-Za-z0-9]{8,12}(?![\w])")
+# Continuación del domicilio en la línea siguiente: "… 07000 CIUDAD [PROVINCIA]" (con el CP mal leído).
+_CP_CIUDAD = re.compile(r"(?<!\d)\d{4,5}\S?[ \t]*[A-ZÁÉÍÓÚÑ(\[]{2,}")
+_VIA_FILA_PEGADA = re.compile(r"(?<![A-Za-z])(?:CL|AV|AVDA|PZ|PS|CR|CTRA|CM|UR|DS|CALLE|C/)\.?[ \t]*[A-ZÁÉÍÓÚÑ]{2,}")
+
+
+def _documento_fila(texto: TextoDocumento, a: int, b: int) -> Hallazgo | None:
+    for m in _DOC_FILA.finditer(texto.texto, a, b):
+        v = m.group()
+        if sum(c.isdigit() for c in v) < 6 or v.isalpha() or (len(v) > 10 and sum(c.isdigit() for c in v) < 7):
+            continue
+        clave = v.upper().replace("O", "0")
+        tipo = "NIE" if clave[0] in "XYZ" else "NIF" if clave[0].isalpha() else "DOCUMENTO"
+        return Hallazgo("documentos", m.start(), m.end(), f"[{tipo} {{n}}]", compactar(clave), valor=v,
+                        propagar=False)
+    return None
+
+
 def detectar_bloques_titularidad(texto: TextoDocumento) -> list[Hallazgo]:
     """Tras "Titularidad" (Catastro, nota registral) viene una tabla con nombre, NIF y domicilio
-    que el OCR lee desordenada. De cada línea se toma solo el nombre (palabras en mayúsculas
-    que no son rótulos de la tabla) como [PERSONA n]; los NIF y domicilios los tapan sus propias
-    reglas y el resto (basura del OCR, rótulos) se deja como está."""
+    que el OCR lee desordenada. De cada fila: el nombre (palabras en mayúsculas que no son rótulos
+    de la tabla) como [PERSONA n] o [SOCIEDAD n], el documento aunque esté mal leído y, desde la vía
+    ("CL …", "AV …") o lo que sigue al documento, el domicilio. Los rótulos y la basura se dejan."""
     res: list[Hallazgo] = []
     vistos: list[tuple[str, str, str]] = []  # (normalizado, clave, valor): agrupa lecturas parecidas
     for _pag, (pa, pb) in rangos_paginas_ocr(texto).items():
         lineas = _lineas(texto, pa, pb)
-        for k, (a, b) in enumerate(lineas):
-            cab = _normalizar(texto.texto[a:b].split(":")[0])
-            if not cab or len(texto.texto[a:b].split()) > 4:
+        procesadas: set[int] = set()
+        k = 0
+        while k < len(lineas):
+            a, b = lineas[k]
+            k += 1
+            if not _RE_ENCABEZADO.search(texto.texto, a, b):
                 continue
-            if not any(_parecido(cab, _normalizar(e)) >= 0.8 for e in _ENCABEZADO_TITULAR):
-                continue
-            for sa, sb in lineas[k + 1:k + 6]:
+            filas = 0
+            while k < len(lineas) and filas < 6:
+                sa, sb = lineas[k]
                 sig = texto.texto[sa:sb]
                 n = _normalizar(sig.split(":")[0])
                 if any(_parecido(n[:len(_normalizar(f)) + 2], _normalizar(f)) >= 0.8 for f in _FIN_BLOQUE):
                     break
+                k += 1
+                if _RE_ENCABEZADO.search(sig):
+                    # Otro encabezado o la cabecera de la tabla; el OCR a veces mete en ella datos de la
+                    # fila ("Razón social NY0000000X … CM INVENTADO 3 CIUDAD"): el documento y la vía sí.
+                    doc = _documento_fila(texto, sa, sb)
+                    if doc is not None:
+                        res.append(doc)
+                        via = _VIA_FILA_PEGADA.search(texto.texto, doc.fin, sb)
+                        if via:
+                            x, y = _recortar_restos(texto.texto, via.start(), sb)
+                            if y > x:
+                                res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
+                                                    valor=" ".join(texto.texto[x:y].split()), propagar=False))
+                    continue
                 if re.search(r"[:;]", sig[:40]):
                     if _es_rotulo(sig):
-                        continue  # la cabecera de la tabla ("Apellidos Nombre / Razón social : NIF/NIE …")
+                        continue  # solo rótulos ("Apellidos Nombre / Razón social : NIF/NIE …")
+                    k -= 1
                     break  # una línea "Rótulo: valor": la tratan las reglas de rótulos
-                if any(_parecido(n, _normalizar(e)) >= 0.8 for e in _ENCABEZADO_TITULAR):
-                    continue  # otro encabezado ("TITULARIDAD" seguido de "Datos titular")
-                h = _nombre_en_linea(texto, sa, sb, vistos)
-                if h is not None:
-                    res.append(h)
-                elif re.search(r"(?<!\d)\d{5}(?!\d)", sig):
-                    # Domicilio del titular (con código postal), aunque el OCR lo lea mal.
-                    x, y = sa + len(sig) - len(sig.lstrip()), sb - (len(sig) - len(sig.rstrip()))
-                    res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
-                                        valor=" ".join(sig.split()), propagar=False))
+                filas += 1
+                procesadas.add(sa)
+                res += _fila_titularidad(texto, sa, sb, vistos)
+                if k < len(lineas) and _nombre_en_linea(texto, sa, sb, []) is not None:
+                    na, nb = lineas[k]
+                    if _CP_CIUDAD.search(texto.texto, na, nb) and _nombre_en_linea(texto, na, nb, []) is None \
+                            and not _RE_ENCABEZADO.search(texto.texto, na, nb):
+                        x, y = _recortar_restos(texto.texto, na, nb)
+                        if y > x:
+                            procesadas.add(na)
+                            k += 1
+                            res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
+                                                valor=" ".join(texto.texto[x:y].split()), propagar=False))
+        # Filas sueltas: el OCR no siempre lee el encabezado. Una línea con un nombre en mayúsculas seguido
+        # de un documento ("GOMEZ DE PRUEBA ROSA 00000000T AV …") es una fila de titulares.
+        for k, (sa, sb) in enumerate(lineas):
+            if sa in procesadas:
+                continue
+            h = _nombre_en_linea(texto, sa, sb, [])
+            if h is None or not _DOC_FILA.match(texto.texto, h.fin + len(texto.texto[h.fin:sb]) -
+                                                len(texto.texto[h.fin:sb].lstrip(" \t,;:—-")), sb):
+                continue
+            if _documento_fila(texto, h.fin, min(sb, h.fin + 16)) is None:
+                continue
+            procesadas.add(sa)
+            res += _fila_titularidad(texto, sa, sb, vistos)
+            if k + 1 < len(lineas):
+                na, nb = lineas[k + 1]
+                if na not in procesadas and _CP_CIUDAD.search(texto.texto, na, nb) and \
+                        _nombre_en_linea(texto, na, nb, []) is None:
+                    x, y = _recortar_restos(texto.texto, na, nb)
+                    if y > x:
+                        procesadas.add(na)
+                        res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
+                                            valor=" ".join(texto.texto[x:y].split()), propagar=False))
+    return res
+
+
+def _fila_titularidad(texto: TextoDocumento, sa: int, sb: int, vistos: list) -> list[Hallazgo]:
+    res: list[Hallazgo] = []
+    sig = texto.texto[sa:sb]
+    h = _nombre_en_linea(texto, sa, sb, vistos)
+    desde = sa
+    if h is not None:
+        res.append(h)
+        desde = h.fin
+    doc = _documento_fila(texto, desde, sb)
+    if doc is not None:
+        res.append(doc)
+        desde = doc.fin
+    via = _VIA_FILA_PEGADA.search(texto.texto, desde, sb)
+    if via:
+        x, y = _recortar_restos(texto.texto, via.start(), sb)
+    elif (h is not None or doc is not None) and sum(c.isdigit() for c in texto.texto[desde:sb]) >= 3:
+        x, y = _recortar_restos(texto.texto, desde, sb)  # lo que sigue al nombre: domicilio mal leído
+    elif h is None and doc is None and re.search(r"(?<!\d)\d{5}(?!\d)", sig):
+        # Domicilio del titular (con código postal) en su propia línea, aunque el OCR lo lea mal.
+        x, y = sa + len(sig) - len(sig.lstrip()), sb - (len(sig) - len(sig.rstrip()))
+    else:
+        return res
+    if y > x:
+        res.append(Hallazgo("domicilios", x, y, "[DOMICILIO {n}]", f"titular:{x}",
+                            valor=" ".join(texto.texto[x:y].split()), propagar=False))
     return res
 
 
 def _nombre_en_linea(texto: TextoDocumento, a: int, b: int, vistos: list) -> Hallazgo | None:
     """Primer grupo de 2 o más palabras en mayúsculas de la línea que no son rótulos."""
     for m in _RE_PALABRAS_MAYUS.finditer(texto.texto, a, b):
+        previo = texto.texto[a:m.start()]
+        # "[ILLES BALEARS]" (provincia del Catastro), "AV PEDRO VAQUER 26" (nombre de una calle).
+        if previo.rstrip()[-1:] in ("[", "(") or texto.texto[m.end():m.end() + 1] == "]" or re.search(r"(?i)\b(?:av|avda|cl|c/|calle|pz|plaza|ps|paseo|cr|ctra|"
+                                                      r"camino|cm|ur|urb|carrer|passeig)\.?\s*$", previo):
+            continue
+        if re.match(r"(?i)(?:AJUNTAMENT|AYUNTAMIENTO|DIPUTACI|GOBIERNO|GOVERN|COMUNIDAD|ESTADO|CONSELL|CABILDO|"
+                    r"JUNTA|GENERALITAT|ADMINISTRACI|MINISTERIO|TESORER)", m.group()):
+            continue  # organismo público, no una persona
         palabras = list(re.finditer(r"\S+", m.group()))
         if any(_es_palabra_de_tabla(p.group()) for p in palabras):
             # Quedarse con el tramo inicial de palabras válidas ("BARRANCO FERNANDEZ FRANCISCA HEREDEROS").
@@ -516,18 +664,15 @@ def detectar_ibans_ocr(texto: TextoDocumento) -> list[Hallazgo]:
 
 # ------------------------------------------------------ membrete de la primera página
 _RE_WEB_OCR = re.compile(r"(?i)\b(?:[wv]{1,2}[a-z]?[wv]\.|https?)|\.(?:c[o0]m|e[s5]|net|org|cat|eu)\b")
-_SOLO_CARGO = re.compile(r"^\W*(?:notari[oa]s?|abogad[oa]s?|despacho|ilustre|colegio|del?|y|i|\W)*\W*$", re.I)
+_SOLO_CARGO = re.compile(r"^\W*(?:notari[oa]?s?|abogad[oa]s?|despacho|ilustre|colegio|copia|simple|autorizada|"
+                         r"electr[oó]nica|del?|y|i|\W)*\W*$", re.I)
 
 
 def detectar_membrete(texto: TextoDocumento) -> list[Hallazgo]:
-    """Recuadro o sello del notario en la cabecera de la primera página (leído por OCR):
-    nombre, dirección, teléfono, correo y web. Cada línea se tapa con la etiqueta de lo que es."""
+    """Recuadro del notario arriba a la derecha de la primera página (texto digital o imagen leída
+    por OCR): nombre, dirección, teléfono, correo y web. Cada línea se tapa con la etiqueta de lo que es."""
     res: list[Hallazgo] = []
-    for k, (a, b) in enumerate(texto.membrete):
-        if texto.texto[a:b] == SELLO:
-            # Sello que el OCR no sabe leer: se tapa la imagen entera.
-            res.append(Hallazgo("notario", a, b, "[SELLO NOTARIO {n}]", f"sello:{k}", valor=SELLO, propagar=False))
-            continue
+    for a, b in texto.membrete:
         # Fuera los restos sin letras ni cifras de los extremos ("- ", "“"); el resto es dato ("12, 3").
         tokens = [m for m in re.finditer(r"\S+", texto.texto[a:b]) if re.search(r"\w", m.group())]
         if not tokens:
@@ -565,7 +710,10 @@ def detectar_membrete(texto: TextoDocumento) -> list[Hallazgo]:
 
 
 def _ocurrencias_ocr(texto: TextoDocumento, ent: Entidad) -> bool:
+    """Todas las apariciones son lecturas dudosas: páginas OCR o el membrete de la primera página."""
     for a, b in ent.ocurrencias:
+        if any(x <= a and b <= y for x, y in texto.membrete):
+            continue
         g = next((g for g in texto.glifos[a:b] if g is not None), None)
         if g is None or not g.ocr:
             return False
@@ -584,10 +732,18 @@ def _nucleo(ent: Entidad) -> str:
 
 
 def _misma_notaria(a: Entidad, b: Entidad) -> bool:
-    """"NOTARIA 12 DE CIUDAD", "NOTARIA 72 DECIUDAD", "NOTARIA 12 DE CIU": el OCR confunde
-    las cifras y corta la ciudad; se comparan las tres primeras letras de la ciudad."""
-    ca, cb = (re.sub(r"^notaria.*?\d+de", "", (e.clave or "").removeprefix("notaria:")) for e in (a, b))
-    return len(ca) >= 3 and len(cb) >= 3 and ca[:3] == cb[:3]
+    """"NOTARIA 58 DE CIUDAD", "NOTARIA 68 DECIUDAD", "NOT4A5 DRE ICIUDAD": el OCR estropea el sello de
+    la notaría de muchas formas. En las páginas escaneadas (certificaciones que pide el notario
+    autorizante) es siempre la misma, así que sus lecturas se unen."""
+    return True
+
+
+def _contiene(n: str, m: str) -> bool:
+    """"CALLE F BANCO EJEMPLO" acaba en "BANCO EJEMPLO"; "BANCO EJEMPLO CIUDAD" empieza por "BANCOEJEMPLO"
+    (con algún error de lectura)."""
+    if len(m) < 8 or len(n) <= len(m):
+        return False
+    return _parecido(n[-len(m):], m) >= 0.88 or _parecido(n[:len(m)], m) >= 0.88
 
 
 def unir_lecturas_ocr(texto: TextoDocumento, entidades: list[Entidad]) -> list[Entidad]:
@@ -611,7 +767,9 @@ def unir_lecturas_ocr(texto: TextoDocumento, entidades: list[Entidad]) -> list[E
                             break
                     elif otra.categoria == ent.categoria in umbral:
                         notarias = (ent.clave or "").startswith("notaria:") and (otra.clave or "").startswith("notaria:")
-                        if (notarias and _misma_notaria(ent, otra)) or _parecido(n, _nucleo(otra)) >= umbral[ent.categoria]:
+                        m = _nucleo(otra)
+                        if (notarias and _misma_notaria(ent, otra)) or _parecido(n, m) >= umbral[ent.categoria] \
+                                or (ent.categoria == "sociedades" and _contiene(n, m)):
                             destino = otra
                             break
         if destino is None:

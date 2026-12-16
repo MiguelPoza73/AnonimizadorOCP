@@ -224,9 +224,16 @@ def consolidar(texto: TextoDocumento, hallazgos: list[Hallazgo]) -> list[Entidad
                 continue
             ent.ocurrencias.append((a, b))
 
-    # 4) Descartar entidades que quedan totalmente tapadas por otras.
+    # 4) Descartar entidades que quedan totalmente tapadas por otras. Solo si cada aparición está
+    # contenida en la de otra entidad: si solo se solapan, la otra no cubre lo que sobresale
+    # ("28000 Ciudad, calle Inventada…" frente a "calle Inventada…") y hay que conservarla.
     vivas = {id(e) for _, _, e in resolver_solapes(entidades)}
-    entidades = [e for e in entidades if id(e) in vivas]
+    todas = [(a, b, id(e)) for e in entidades for a, b in e.ocurrencias]
+
+    def contenida(a: int, b: int, propia: int) -> bool:
+        return any(x <= a and b <= y for x, y, i in todas if i != propia)
+    entidades = [e for e in entidades
+                 if id(e) in vivas or not all(contenida(a, b, id(e)) for a, b in e.ocurrencias)]
 
     # 5) Etiquetas únicas: todas se numeran por orden de aparición ([FECHA 1], [FECHA 2]…).
     entidades.sort(key=lambda e: min(e.ocurrencias))

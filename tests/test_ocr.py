@@ -165,10 +165,9 @@ def test_rotulos_y_otros_datos_no_son_personas(justificantes):
     """«IBAN DEL ORDENANTE», «NIF/NIE Derecho Domicilio fiscal», la notaría, la sociedad y el IBAN
     leídos por OCR no salen como [PERSONA n]."""
     a, _, leido = justificantes
-    assert not [e.valor for e in a.entidades if e.categoria == "personas" and _de_ocr(a, e)]
-    for pagina in (3, 4):
-        texto = _texto_pagina(leido, pagina)
-        assert "[persona" not in texto
+    # La única persona de estas páginas es la titular del Catastro (fila sin encabezado).
+    assert [e.valor for e in a.entidades if e.categoria == "personas" and _de_ocr(a, e)] == ["SANCHEZ DE OTERO ROSA"]
+    assert "[persona" not in _texto_pagina(leido, 4)
     assert "ibandelordenante" in _texto_pagina(leido, 4)  # los rótulos siguen a la vista
     assert "nif/niederechodomiciliofiscal" in _texto_pagina(leido, 3)
 
@@ -176,7 +175,7 @@ def test_rotulos_y_otros_datos_no_son_personas(justificantes):
 def test_notaria_con_restos_una_sola_etiqueta(justificantes):
     a, _, leido = justificantes
     notarias = [e for e in a.entidades if e.etiqueta.startswith("[NOTARÍA")]
-    assert len(notarias) == 1 and len(notarias[0].ocurrencias) == 2
+    assert len(notarias) == 1 and len(notarias[0].ocurrencias) >= 2
     assert notarias[0].valor == "NOTARIA 12 DE CIUDADELA"  # sin los restos de la línea (". os del …")
     assert "ciudadela" not in _texto_pagina(leido, 3)
     assert "solopodrautilizarse" in _texto_pagina(leido, 3)
@@ -217,13 +216,54 @@ def test_membrete_del_notario(justificantes):
     assert "notario" in cabecera
 
 
-def test_sello_ilegible_se_tapa_entero():
-    """Sello circular que el OCR no sabe leer: la imagen entera se tapa como [SELLO NOTARIO n]."""
-    from anonimizador.core.detectores.ocr_paginas import detectar_membrete
-    from anonimizador.core.documento import SELLO, Glifo
-    glifos = [Glifo(0, 10 + i, 11 + i, 60, 50, False, 10, 60, True) for i in range(len(SELLO))]
-    t = TextoDocumento(SELLO + "\n", glifos + [None], 1, membrete=[(0, len(SELLO))])
-    h, = detectar_membrete(t)
-    assert h.categoria == "notario" and h.etiqueta == "[SELLO NOTARIO {n}]"
-    r = t.tramos(h.ini, h.fin)[0].rect
-    assert r.x0 <= 10 and r.x1 >= 10 + len(SELLO) and r.y0 <= 10 and r.y1 >= 60
+def test_sello_de_la_izquierda_no_es_el_membrete(justificantes):
+    """Solo el recuadro de arriba a la derecha es el membrete: el sello de la izquierda no se lee."""
+    a, _, _ = justificantes
+    membrete = " ".join(a.texto.texto[x:y] for x, y in a.texto.membrete)
+    assert "SELLO" not in membrete and "PRUEBA" not in membrete
+    assert not any("SELLO" in e.etiqueta for e in a.entidades)
+
+
+def test_otros_datos_del_justificante_no_son_personas(justificantes):
+    """Banco con su oficina → sociedad; «NOTPROVIDED», importes y rótulos → sin etiqueta."""
+    a, _, leido = justificantes
+    banco = [e for e in a.entidades if e.categoria == "sociedades" and "imaginario" in plegar(e.clave or "")]
+    assert len(banco) == 1 and len(banco[0].ocurrencias) == 2  # con forma jurídica y con la oficina
+    pagina = _texto_pagina(leido, 4)
+    for queda in ("notprovided", "13,00eur", "referenciadelordenante", "totalgastosordenante"):
+        assert queda in pagina, queda
+    assert "imaginario" not in pagina
+
+
+def test_notaria_partida_en_dos_lineas(justificantes):
+    a, _, leido = justificantes
+    notaria, = [e for e in a.entidades if e.etiqueta.startswith("[NOTARÍA")]
+    assert len(notaria.ocurrencias) == 4  # las dos de siempre y las dos mitades de "NOTARIA / 12DECIUDADELA"
+    assert "12deciudadela" not in _texto_pagina(leido, 3)
+    assert "finalidad:" in _texto_pagina(leido, 3)
+
+
+def test_fila_de_titulares_sin_encabezado(justificantes):
+    a, _, leido = justificantes
+    pagina = _texto_pagina(leido, 3)
+    for dato in ("sanchez", "otero", "x1234567l", "imaginada", "07999"):
+        assert dato not in pagina, dato
+    persona = next(e for e in a.entidades if e.categoria == "personas" and "ROSA" in e.valor)
+    assert persona.valor == "SANCHEZ DE OTERO ROSA"
+
+
+def test_membrete_en_texto_digital(tmp_path):
+    """Recuadro del notario escrito como texto (no imagen) arriba a la derecha de la primera página."""
+    ruta = crear_escritura(tmp_path / "base.pdf", repeticiones=1, y_inicio=170)
+    with pymupdf.open(ruta) as doc:
+        for k, t in enumerate(["ALBERTO FICTICIO NOTARIAL", "NOTARIO", "Calle Inventada 12, 3",
+                               "08099 CIUDADELA", "Tel: 93 111 22 33", "notaria@notariaficticia.com", "COPIA SIMPLE"]):
+            doc[0].insert_text((380, 40 + 14 * k), t, fontname="helv", fontsize=9)
+        doc.save(tmp_path / "membrete.pdf")
+    a = analizar(tmp_path / "membrete.pdf", ocr=False)
+    assert len(a.texto.membrete) == 7
+    tapado = {a.texto.texto[x:y]: e.etiqueta for x, y, e in a.ocurrencias_finales() if x < a.texto.membrete[-1][1]}
+    assert tapado["Calle Inventada 12, 3"].startswith("[DIRECCIÓN") and tapado["08099 CIUDADELA"].startswith("[DIRECCIÓN")
+    assert tapado["notaria@notariaficticia.com"].startswith("[EMAIL")
+    assert tapado["ALBERTO FICTICIO NOTARIAL"] == next(e.etiqueta for e in a.entidades if e.categoria == "notario")
+    assert not any("NOTARIO" == k or "COPIA" in k for k in tapado)  # «NOTARIO» y «COPIA SIMPLE» se quedan

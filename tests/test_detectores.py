@@ -266,3 +266,47 @@ def test_sociedades_entre_comillas(tmp_path):
         con_comillas = next(e for e in a.entidades if e.categoria == "sociedades"
                             and plegar(e.clave) == plegar(suelto.split(",")[0].removesuffix(" SL")).lower())
         assert tapa and tapa[0] is con_comillas, suelto
+
+
+def test_sociedad_extranjera_entre_comillas(tmp_path):
+    texto = ("El socio único ““GLOBAL PRUEBAS INTERNATIONAL LIMITED” (Hong Kong), en ejercicio de sus competencias. "
+             "Dicha Sociedad “GLOBAL PRUEBAS INTERNATIONAL LIMITED” asume las participaciones. "
+             "Abono transferencia de GLOBAL PRUEBAS INTERNATIONAL.")
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font(fontname="F0", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_textbox(pymupdf.Rect(50, 50, 550, 800), texto, fontname="F0", fontsize=10)
+    doc.save(tmp_path / "ltd.pdf")
+    a = analizar(tmp_path / "ltd.pdf")
+    soc, = [e for e in a.entidades if e.categoria == "sociedades"]
+    assert soc.clave == "global pruebas international" and len(soc.ocurrencias) == 3
+
+
+@pytest.mark.parametrize("frase, esperado", [
+    ("con domicilio a estos efectos en 28024 Ciudad, calle Inventada, número 25, puerta C, provisto de DNI",
+     "28024 Ciudad, calle Inventada, número 25, puerta C"),
+    ("con domicilio en Avenida Ficticia, número 42, 1º 1ª y D.N.I. 12345678-Z. ------- De otra parte",
+     "Avenida Ficticia, número 42, 1º 1ª"),
+    ("con domicilio en calle Falsa 22, Local Uno, 08999 Ciudad, con CIF B12345678, en su calidad de socio",
+     "calle Falsa 22, Local Uno, 08999 Ciudad"),
+    ("con domicilio en Av. Imaginaria 42, 1º de Ciudad, responde personalmente y con carácter solidario",
+     "Av. Imaginaria 42, 1º de Ciudad"),
+    ("el de calle Ficticia, número 11, piso 1º, 07000 Ciudad (Provincia), con las formalidades establecidas",
+     "calle Ficticia, número 11, piso 1º, 07000 Ciudad (Provincia)"),
+    ("con domicilio social en calle Supuesta, número 3, piso 4º A, 07002 Ciudad. Constituida",
+     "calle Supuesta, número 3, piso 4º A, 07002 Ciudad"),
+])
+def test_domicilio_acaba_donde_debe(tmp_path, frase, esperado):
+    a = analizar_texto(tmp_path, frase)
+    doms = [" ".join(a.texto.texto[x:y].split()) for x, y, e in a.ocurrencias_finales() if e.categoria == "domicilios"]
+    assert esperado in doms, doms
+
+
+def test_traslado_de_domicilio_no_es_una_direccion(tmp_path):
+    a = analizar_texto(tmp_path, "Trasladó su domicilio social al actual en virtud de escritura autorizada por mí.")
+    assert not [e for e in a.entidades if e.categoria == "domicilios"]
+
+
+def test_verbo_tras_el_nombre(tmp_path):
+    a = analizar_texto(tmp_path, "PRIMERA.- Don CARLOS PRUEBA EJEMPLO VENDE Y TRANSMITE la finca descrita.")
+    assert "CARLOS PRUEBA EJEMPLO" in _por_categoria(a, "personas")
