@@ -1,9 +1,6 @@
 # Pendientes para próximas versiones
 
-Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
-En este archivo, solo datos inventados.
-
-_No hay pendientes abiertos._
+Añadir funcionalidad, antes de anonimizar, que el propio usuario pueda seleccionar si una persona es la misma que otra desde el panel, lo mismo con sociedades u otros datos. Ahora mismo el programa pregunta y el usuario decide si son el mismo o no. Pero debería existir una opción en la que el usuario determine autonomamente una vez ve los datos que se van a anonimizar si quiere unificar a dos personas sociedades, etc. Ya que el usuario detecta una irregularidad que el programa no.
 
 ## Decisiones
 
