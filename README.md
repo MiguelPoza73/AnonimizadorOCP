@@ -114,32 +114,15 @@ tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
 
 ```mermaid
 flowchart TD
-    I(["Inicio · <b>Anonimizar PDF</b>"]) --> A
-    A["<b>1 · Cargar</b><br/>marcar las categorías de datos (por defecto, todas)<br/>y <i>Leer páginas escaneadas (OCR)</i>;<br/>arrastrar uno o varios PDF o <i>Seleccionar PDF…</i>"]
-    A --> B["Análisis automático<br/>detección de datos · OCR de las páginas escaneadas<br/>con varios documentos: códigos E1, HC1, I1<br/>y misma etiqueta para el mismo dato en todos"]
-    B --> C["<b>2 · Revisar</b><br/>tabla con todo lo detectado<br/>(nada se ha borrado todavía)"]
-    C --> R1["Desmarcar lo que no deba ocultarse<br/>Doble clic: cambiar la etiqueta<br/><i>+ Añadir término</i>: ocultar algo que falte"]
-    C --> R2["<i>Posibles coincidencias</i><br/>¿son el mismo dato?<br/><i>Es el mismo</i> / <i>Son distintos</i>"]
-    C --> R3["<i>Unificar datos</i><br/>seleccionar dos o más filas (Ctrl+clic)<br/>→ <i>Unificar</i> → elegir el dato principal<br/><i>Separar</i> deshace la unión"]
-    R1 --> C
-    R2 --> C
-    R3 --> C
-    C -->|"<i>← Cambiar documentos</i>"| A
-    C -->|"<i>Generar PDF anonimizado(s)</i>"| G["Elegir dónde guardar<br/>(un archivo, o una carpeta con varios documentos)"]
-    G --> D["Borrado de los datos en el PDF<br/>y verificación: se vuelve a leer cada PDF"]
-    D --> E{"¿Queda algún<br/>dato marcado?"}
-    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>documentos anonimizados correctamente"]
-    E -->|Sí| X["<b>3 · Guardar</b> (rojo)<br/>lista de datos pendientes:<br/>no compartas el PDF sin revisarlo"]
-    F --> T["Tabla de consulta en pantalla<br/>etiqueta → dato real"]
-    X --> T
-    T -->|"<i>Guardar tabla (Excel)…</i>"| CSV["Archivo .csv<br/>guardar aparte: lo necesitarás para restaurar"]
-    T -->|"<i>Abrir PDF</i> / <i>Abrir carpeta</i>"| PDF["PDF anonimizados"]
-    T -->|"<i>← Volver a revisar</i><br/>(no crea nada)"| C
-    T -->|"<i>Anonimizar otros documentos</i>"| A
-    classDef pantalla fill:#E3EEFA,stroke:#2F6DB5,color:#1F3B5C
+    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar<br/>uno o varios PDF"] --> B["Análisis automático"]
+    B --> C["<b>2 · Revisar</b><br/>tabla con todo lo detectado"]
+    C -->|"desmarcar, editar etiqueta,<br/>añadir término, unificar"| C
+    C -->|"<i>Generar PDF anonimizado</i>"| D["Borrado de los datos<br/>y verificación"]
+    D --> E["<b>3 · Guardar</b><br/>verde: correcto · rojo: datos pendientes"]
+    E -->|"<i>Guardar tabla (Excel)…</i>"| F["Tabla de consulta (.csv)<br/>guardar aparte"]
+    E -->|"<i>Volver a revisar</i>"| C
     classDef confidencial fill:#FDECEA,stroke:#C0392B,color:#7B241C
-    class A,C,F,X pantalla
-    class CSV confidencial
+    class F confidencial
 ```
 
 1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra **uno o varios
@@ -250,29 +233,14 @@ etiqueta vuelve a ser el dato real. En la pantalla de inicio, pulsa **Restaurar 
 
 ```mermaid
 flowchart TD
-    I(["Inicio · <b>Restaurar informe</b>"]) --> A
-    A["<b>1 · Cargar</b><br/>arrastrar el informe (.docx)<br/>y la tabla de consulta (.csv) guardada al anonimizar<br/>opción <i>Resaltar los datos restaurados</i>"]
-    A -->|"<i>Revisar →</i>"| B["Lectura del informe<br/>busca cada etiqueta: texto, tablas, encabezados,<br/>pies y notas; también [Persona 1], [NOTARIA 1], [*3]"]
-    B --> C["<b>2 · Revisar</b><br/>cada etiqueta encontrada, el dato real<br/>que la sustituirá y cuántas veces aparece"]
-    C --> R1["Desmarcar lo que no deba restaurarse<br/>Doble clic: cambiar el texto"]
-    C --> R2["Etiquetas que no están en la tabla<br/>se dejarán tal cual, en amarillo<br/>Etiquetas sin corchetes («la persona 2»): solo aviso"]
-    R1 --> C
-    R2 --> C
-    C -->|"<i>← Cambiar archivos</i>"| A
-    C -->|"<i>Generar informe restaurado →</i>"| G["Elegir dónde guardar<br/>(por defecto, <i>nombre</i>_restaurado.docx;<br/>el original no se modifica)"]
-    G --> D["Sustitución con el formato del informe<br/>(nombres con mayúscula inicial)<br/>y verificación: se vuelve a leer la copia"]
-    D --> E{"¿Queda alguna<br/>etiqueta marcada?"}
-    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>informe restaurado correctamente"]
-    E -->|Sí| X["<b>3 · Guardar</b> (rojo)<br/>etiquetas pendientes: revísalas a mano"]
-    F --> O["Pantalla de resultado"]
-    X --> O
-    O -->|"<i>Abrir informe</i> / <i>Abrir carpeta</i>"| H["Informe restaurado (.docx)<br/>confidencial: contiene los datos reales"]
-    O -->|"<i>← Volver a revisar</i>"| C
-    O -->|"<i>Restaurar otro informe</i>"| A
-    classDef pantalla fill:#E3EEFA,stroke:#2F6DB5,color:#1F3B5C
+    A["<b>1 · Cargar</b><br/>informe (.docx)<br/>y tabla de consulta (.csv)"] --> C["<b>2 · Revisar</b><br/>cada etiqueta y su dato real"]
+    C -->|"desmarcar o<br/>cambiar el texto"| C
+    C -->|"<i>Generar informe restaurado</i>"| D["Sustitución<br/>y verificación"]
+    D --> E["<b>3 · Guardar</b><br/>verde: correcto · rojo: etiquetas pendientes"]
+    E --> F["Informe restaurado (.docx)<br/>confidencial"]
+    E -->|"<i>Volver a revisar</i>"| C
     classDef confidencial fill:#FDECEA,stroke:#C0392B,color:#7B241C
-    class A,C,F,X pantalla
-    class H confidencial
+    class F confidencial
 ```
 
 1. **Cargar.** Arrastra el informe (`.docx`) y la tabla de consulta (`.csv`) que guardaste al anonimizar
