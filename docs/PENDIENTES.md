@@ -1,6 +1,23 @@
 # Pendientes para próximas versiones
 
-Añadir funcionalidad, antes de anonimizar, que el propio usuario pueda seleccionar si una persona es la misma que otra desde el panel, lo mismo con sociedades u otros datos. Ahora mismo el programa pregunta y el usuario decide si son el mismo o no. Pero debería existir una opción en la que el usuario determine autonomamente una vez ve los datos que se van a anonimizar si quiere unificar a dos personas sociedades, etc. Ya que el usuario detecta una irregularidad que el programa no.
+Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
+En este archivo, solo datos inventados.
 
-Oculta los mensajes de alerta en un botón apartado y que no ocupe mucho espacio, ya que el usuario no los lee, solo mantén las preguntas para saber si un dato que detecta el programa es el mismo que el otro que detecta. Y en el apartado que queda restante de los mensajes de alerta, introduce la funcionalidad de unificación manual de datos que mencionabamos en el apartado anterior.
+_No hay pendientes abiertos._
 
+## Decisiones
+
+- **Importes:** no se anonimizan (ni en el texto ni en lo leído por OCR). No son datos personales y son
+  necesarios para el análisis de la operación. Solo se evita que salgan como `[PERSONA n]`.
+
+## Hecho
+
+### 0.8.0-beta.1
+
+**Unificación manual de datos.** En la pantalla de revisión, el usuario selecciona dos o más filas que son el
+mismo dato (también de tipos distintos, como una sociedad que el OCR puso en Personas), pulsa *⛓ Unificar* y
+elige el dato principal: su tipo y su etiqueta se quedan. Cada unión se puede deshacer con *Separar*, también
+las respuestas *Es el mismo*. Diseño: `docs/superpowers/specs/2026-12-17-unificacion-manual-design.md`.
+
+**Avisos en un botón.** Los avisos del análisis están plegados en *⚠ Avisos (n)*; su sitio lo ocupa el panel
+*Unificar datos*. Las preguntas del programa («¿es el mismo dato?») siguen a la vista.
