@@ -1,9 +1,7 @@
 # Pendientes para próximas versiones
 
-Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
-En este archivo, solo datos inventados.
+Cuando pregunta el programa si un dato es igual que otro y el usuario dice que es el mismo, ocupa demasiado espacio en la pantalla haciendo que la tabla de los datos sea muy poco visible complicando el procedimiento, la mejora será añadir ese dato en el mismo panel de los datos unificados manualmente por el usuario que no ocupa tanto espacio y la tabla de los datos es más legible.
 
-_No hay pendientes abiertos._
 
 ## Hecho
 
