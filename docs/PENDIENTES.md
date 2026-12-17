@@ -1,14 +1,7 @@
 # Pendientes para próximas versiones
 
-Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
-En este archivo, solo datos inventados.
+Eliminar los emoticonos de la cadena (unificar y Unificar datos) El de aviso (Avisos) y el del candado (Procesamiento 100% en local: ningún dato sale de este equipo)
 
-_No hay pendientes abiertos._
-
-## Decisiones
-
-- **Importes:** no se anonimizan (ni en el texto ni en lo leído por OCR). No son datos personales y son
-  necesarios para el análisis de la operación. Solo se evita que salgan como `[PERSONA n]`.
 
 ## Hecho
 
