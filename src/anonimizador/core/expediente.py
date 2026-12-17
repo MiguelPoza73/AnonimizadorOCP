@@ -37,6 +37,14 @@ _CONECTORES = {"de", "del", "la", "las", "los", "y", "i", "e", "don", "dona"}
 
 # ---------------------------------------------------------------------------- modelo
 @dataclass
+class UnionManual:
+    """Cómo estaban los grupos antes de unirlos a mano, para poder separarlos."""
+
+    partes: list["Grupo"]  # el principal (copia de cómo estaba) primero; los demás, los mismos objetos
+    activas: dict[int, bool]  # id(entidad) -> marcada para anonimizar antes de unir
+
+
+@dataclass(eq=False)  # dos grupos son el mismo solo si son el mismo objeto
 class Grupo:
     """Un dato del expediente: la misma persona, cuenta, fecha… en uno o varios documentos."""
 
@@ -44,6 +52,7 @@ class Grupo:
     etiqueta: str = ""
     motivo: str = ""  # por qué se unieron ("mismo documento de identidad", …)
     fija: bool = False  # etiqueta escrita por la persona: no se renumera
+    union: UnionManual | None = None  # unido a mano: lo que había antes
 
     @property
     def categoria(self) -> str:
@@ -188,20 +197,53 @@ class Expediente:
         self.grupos.insert(0, grupo)
         return grupo
 
+    @property
+    def unidos_a_mano(self) -> list[Grupo]:
+        return [g for g in self.grupos if g.union is not None]
+
     def unir(self, a: Grupo, b: Grupo) -> Grupo:
-        """La persona confirma que dos grupos son el mismo dato: una sola etiqueta."""
+        """La persona confirma que dos grupos son el mismo dato ("Es el mismo"): una sola etiqueta."""
         if a is b:
             return a
-        a.miembros += b.miembros
-        a.motivo = a.motivo or "unidos a mano"
-        self.grupos.remove(b)
-        self.sugerencias = [s for s in self.sugerencias if {id(s.a), id(s.b)} != {id(a), id(b)}]
-        for s in self.sugerencias:  # las que apuntaban a b ahora apuntan a a
-            s.a = a if s.a is b else s.a
-            s.b = a if s.b is b else s.b
+        return self.unificar([a, b], a)
+
+    def unificar(self, grupos: list[Grupo], principal: Grupo) -> Grupo:
+        """Une a mano varios grupos en uno. El principal da el tipo, la etiqueta y el estado marcado;
+        los demás le ceden sus datos. Solo agrupa: ningún dato cambia sus apariciones."""
+        if len(grupos) < 2 or not any(g is principal for g in grupos):
+            raise ValueError("Hacen falta al menos dos datos y el principal tiene que estar entre ellos")
+        otros = [g for g in grupos if g is not principal]
+        copia = Grupo(list(principal.miembros), principal.etiqueta, principal.motivo, principal.fija, principal.union)
+        union = UnionManual([copia] + otros, {id(e): e.activa for g in grupos for _, e in g.miembros})
+        activa = principal.activa
+        for g in otros:
+            principal.miembros += g.miembros
+        principal.activa = activa
+        principal.union = union
+        principal.motivo = principal.motivo or "unidos a mano"
+        self.grupos = [g for g in self.grupos if not any(g is o for o in otros)]
+        for s in self.sugerencias:  # las que apuntaban a un grupo absorbido ahora apuntan al principal
+            s.a = principal if any(s.a is o for o in otros) else s.a
+            s.b = principal if any(s.b is o for o in otros) else s.b
         self.sugerencias = [s for s in self.sugerencias if s.a is not s.b]
+        if principal.fija:
+            principal.poner_etiqueta(principal.etiqueta)
         self.renumerar()
-        return a
+        return principal
+
+    def separar(self, grupo: Grupo) -> list[Grupo]:
+        """Deshace una unión hecha a mano: los grupos vuelven a estar como antes de unirlos."""
+        if grupo.union is None or not any(g is grupo for g in self.grupos):
+            raise ValueError("Ese dato no es una unión hecha a mano")
+        partes = grupo.union.partes
+        self.grupos = [g for g in self.grupos if g is not grupo] + partes
+        for g in partes:
+            for _, e in g.miembros:
+                e.activa = grupo.union.activas.get(id(e), e.activa)
+            if g.fija:
+                g.poner_etiqueta(g.etiqueta)
+        self.renumerar()
+        return partes
 
     def descartar(self, sugerencia: Sugerencia) -> None:
         """Son datos distintos: se mantienen separados."""
@@ -253,7 +295,9 @@ def _posicion(g: Grupo) -> tuple[int, int]:
 
 def _plantilla(g: Grupo) -> str:
     """La plantilla vinculada a una persona ("[DNI {persona}]") prevalece sobre la genérica."""
-    plantillas = [e.plantilla or e.etiqueta for _, e in g.miembros]
+    # Solo entre los del mismo tipo que el primero: en un grupo unido a mano manda el principal.
+    tipo = g.miembros[0][1].categoria
+    plantillas = [e.plantilla or e.etiqueta for _, e in g.miembros if e.categoria == tipo]
     return next((p for p in plantillas if "{persona}" in p), plantillas[0])
 
 
