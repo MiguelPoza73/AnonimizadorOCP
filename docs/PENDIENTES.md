@@ -1,6 +1,6 @@
 # Pendientes para próximas versiones
 
-
+Anonimizar hash, en los documentos y escrituras nuevas aparecen para referir a la firma electrónica.
 
 
 ## Hecho
