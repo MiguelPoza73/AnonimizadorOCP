@@ -11,7 +11,7 @@ from PySide6.QtCore import QSettings, Qt, QUrl
 from PySide6.QtGui import QBrush, QColor, QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
-                               QLineEdit, QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
+                               QLineEdit, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
                                QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import __version__
@@ -24,6 +24,7 @@ from ..core.ocr import ocr_disponible
 from ..core.redactor import Resultado, anonimizar, ruta_salida_por_defecto
 from .iconos import icono_alerta, icono_app, icono_ok, qicon_app
 from .restaurar import RestaurarMixin
+from .unificar import PanelUnificar, elegir_principal
 from .widgets import Pasos, Tarjeta, ZonaSoltar, en_segundo_plano
 
 # Color de texto por categoría en la tabla.
@@ -217,11 +218,11 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         cab.addWidget(self.filtro_txt)
         tarjeta.capa.addLayout(cab)
 
-        self.lbl_avisos = QLabel()
-        self.lbl_avisos.setObjectName("aviso")
-        self.lbl_avisos.setWordWrap(True)
-        self.lbl_avisos.hide()
-        tarjeta.capa.addWidget(self.lbl_avisos)
+        # Unificar datos a mano; los avisos del análisis, plegados en un botón de este panel.
+        self.panel_unir = PanelUnificar()
+        self.panel_unir.unificar_pulsado.connect(self._unificar)
+        self.panel_unir.separar_pulsado.connect(self._separar)
+        tarjeta.capa.addWidget(self.panel_unir)
 
         # Coincidencias dudosas entre documentos: decide la persona.
         self.panel_sug = QFrame()
@@ -257,6 +258,10 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         self.tabla.verticalHeader().hide()
         self.tabla.setAlternatingRowColors(True)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.tabla.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tabla.itemSelectionChanged.connect(self._seleccion_cambiada)
+        self.tabla.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tabla.customContextMenuRequested.connect(self._menu_tabla)
         self.tabla.setEditTriggers(QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed)
         self.tabla.setShowGrid(False)
         self.tabla.verticalHeader().setDefaultSectionSize(34)
@@ -443,12 +448,8 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         else:
             self.lbl_archivo.setText(exp.nombres[0])
         self.lbl_archivo.setWordWrap(True)
-        avisos = exp.avisos
-        if avisos:
-            self.lbl_avisos.setText("⚠  " + "\n⚠  ".join(avisos))
-            self.lbl_avisos.show()
-        else:
-            self.lbl_avisos.hide()
+        self.panel_unir.poner_avisos(exp.avisos)
+        self.panel_unir.poner_unidos(exp.unidos_a_mano)
         self._rellenar_filtro()
         self.filtro_txt.clear()
         self._rellenar_sugerencias()
@@ -520,6 +521,48 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         self._rellenar_sugerencias()
         self._rellenar_filtro()
         self._rellenar_tabla()
+        self.panel_unir.poner_unidos(self.exp.unidos_a_mano)
+
+    # ------------------------------------------------------ unificación manual
+    def _grupos_seleccionados(self) -> list:
+        """Grupos de las filas seleccionadas y visibles (el filtro de la tabla no las oculta), en orden."""
+        filas = sorted({i.row() for i in self.tabla.selectedIndexes()})
+        return [self.exp.grupos[f] for f in filas if not self.tabla.isRowHidden(f)]
+
+    def _seleccion_cambiada(self) -> None:
+        if self.exp:
+            self.panel_unir.poner_seleccion(len(self._grupos_seleccionados()))
+
+    def _menu_tabla(self, pos) -> None:
+        menu = QMenu(self)
+        accion = menu.addAction("Unificar seleccionados")
+        accion.setEnabled(len(self._grupos_seleccionados()) >= 2)
+        accion.triggered.connect(self._unificar)
+        menu.exec(self.tabla.viewport().mapToGlobal(pos))
+
+    def _refrescar_tras_unir(self) -> None:
+        self._rellenar_sugerencias()
+        self._rellenar_filtro()
+        self._rellenar_tabla()
+        self.panel_unir.poner_unidos(self.exp.unidos_a_mano)
+        self._seleccion_cambiada()
+
+    def _unificar(self) -> None:
+        grupos = self._grupos_seleccionados()
+        if len(grupos) < 2:
+            return
+        principal = elegir_principal(self, grupos)
+        if principal is None:
+            return
+        unido = self.exp.unificar(grupos, principal)
+        self._refrescar_tras_unir()
+        fila = next(i for i, g in enumerate(self.exp.grupos) if g is unido)
+        self.tabla.selectRow(fila)
+        self.tabla.scrollToItem(self.tabla.item(fila, 2))
+
+    def _separar(self, grupo) -> None:
+        self.exp.separar(grupo)
+        self._refrescar_tras_unir()
 
     # ------------------------------------------------------------- tabla
     def _rellenar_tabla(self) -> None:
