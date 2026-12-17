@@ -54,7 +54,7 @@ def test_boton_unificar_se_activa_con_dos_filas(ventana):
     _seleccionar(ventana, 0)
     assert not ventana.panel_unir.btn_unificar.isEnabled()
     _seleccionar(ventana, 0, 1)
-    assert ventana.panel_unir.btn_unificar.isEnabled() and ventana.panel_unir.btn_unificar.text() == "⛓ Unificar (2)"
+    assert ventana.panel_unir.btn_unificar.isEnabled() and ventana.panel_unir.btn_unificar.text() == "Unificar (2)"
 
 
 def test_unificar_y_separar_desde_la_pantalla(ventana, monkeypatch):
@@ -89,7 +89,7 @@ def test_filas_ocultas_no_se_unifican(ventana):
 def test_avisos_plegados(ventana):
     panel = ventana.panel_unir
     panel.poner_avisos(["Página 3 escaneada.", "Página 4 sin texto."])
-    assert not panel.btn_avisos.isHidden() and panel.btn_avisos.text() == "⚠ Avisos (2) ▾"
+    assert not panel.btn_avisos.isHidden() and panel.btn_avisos.text() == "Avisos (2) ▾"
     assert panel.lbl_avisos.isHidden()
     panel.btn_avisos.click()
     assert not panel.lbl_avisos.isHidden() and "Página 4 sin texto." in panel.lbl_avisos.text()
@@ -120,7 +120,7 @@ def test_contador_se_actualiza_al_filtrar(ventana):
     _seleccionar(ventana, juan, otro)
     ventana.filtro_txt.setText("LUCÍA")
     assert not ventana.panel_unir.btn_unificar.isEnabled()
-    assert ventana.panel_unir.btn_unificar.text() == "⛓ Unificar (1)"
+    assert ventana.panel_unir.btn_unificar.text() == "Unificar (1)"
 
 
 def test_fila_unida_queda_visible(ventana, monkeypatch):
@@ -136,3 +136,14 @@ def test_fila_unida_queda_visible(ventana, monkeypatch):
     ventana._unificar()
     fila = next(i for i, g in enumerate(ventana.exp.grupos) if g.union is not None)
     assert not ventana.tabla.isRowHidden(fila)
+
+
+def test_sin_emoticonos(ventana):
+    """Sin la cadena de «Unificar», el aviso de «Avisos» ni el candado del pie."""
+    from PySide6.QtWidgets import QLabel
+    textos = [w.text() for w in ventana.findChildren(QPushButton) + ventana.findChildren(QLabel)]
+    ventana.panel_unir.poner_avisos(["Página 3 escaneada."])
+    textos += [ventana.panel_unir.btn_avisos.text(), ventana.panel_unir.lbl_avisos.text()]
+    for simbolo in ("⛓", "⚠", "🔒"):
+        assert not any(simbolo in t for t in textos), simbolo
+    assert any("Procesamiento 100 % local" in t for t in textos)

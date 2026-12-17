@@ -1,9 +1,19 @@
 # Pendientes para próximas versiones
 
-Eliminar los emoticonos de la cadena (unificar y Unificar datos) El de aviso (Avisos) y el del candado (Procesamiento 100% en local: ningún dato sale de este equipo)
+Mejoras apuntadas durante las pruebas. Cuando se desarrollan, pasan al apartado «Hecho» con la versión.
+En este archivo, solo datos inventados.
 
-Cuando se unifica, en la pregunta de cual es el dato principal. lo seleccionas, pero se mantiene la primera etiqueta no la que elige el usuario. 
-Expediente 1:
-Unificamos [DOMICILIO PERSONA 1][DIRECCIÓN 3][DOMICILIO 1][DIRECCIÓN 4] y seleccionamos que el dato principal sea [DOMICILIO 1], cuando se agrupan todos ellos se toman como [DOMICILIO PERSONA 1] (primero que aparece), deberían guardarse como el dato que selecciona el usuario como principal, en este caso [DOMICILIO 1]. De esta manera con toda clase de datos, no solo en domicilios que he visto que afecta también a fechas, nombres, sociedades, etc.
+_No hay pendientes abiertos._
 
+## Hecho
 
+### 0.8.0-beta.2
+
+**Sin emoticonos.** Fuera la cadena de «Unificar» y «Unificar datos», el símbolo de aviso de «Avisos» (los
+avisos se listan con «•») y el candado del pie («Procesamiento 100 % local…»).
+
+**La etiqueta del dato principal.** Al unificar, el grupo se quedaba con la etiqueta del dato que aparece
+primero (por ejemplo, al unir `[DOMICILIO PERSONA 1]`, `[DIRECCIÓN 3]`, `[DOMICILIO 1]` y `[DIRECCIÓN 4]`
+con `[DOMICILIO 1]` como principal, salía `[DOMICILIO PERSONA 1]`). Ahora se queda exactamente la del
+principal, en cualquier tipo de dato. Pruebas: `test_se_queda_la_etiqueta_del_principal` y
+`test_se_queda_la_etiqueta_del_principal_persona`.

@@ -108,7 +108,7 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         pie.setFixedHeight(30)
         c = QHBoxLayout(pie)
         c.setContentsMargins(24, 0, 24, 0)
-        c.addWidget(QLabel("🔒  Procesamiento 100 % local: ningún dato sale de este equipo"))
+        c.addWidget(QLabel("Procesamiento 100 % local: ningún dato sale de este equipo"))
         c.addStretch()
         c.addWidget(QLabel(f"Versión {__version__}"))
         return pie

@@ -297,3 +297,25 @@ def test_separar_no_devuelve_preguntas_ya_contestadas(tmp_path):
     exp.descartar(sug)
     exp.separar(u)
     assert not any("JUAN PRUEBAS" in s.a.valores + s.b.valores for s in exp.sugerencias)
+
+
+@pytest.mark.parametrize("principal", ["calle del Ejemplo número 7, planta 1ª, puerta 4ª, de Sabadell", "Sabadell"])
+def test_se_queda_la_etiqueta_del_principal(exp, principal):
+    """La etiqueta del grupo unido es exactamente la del dato elegido como principal, no la del que
+    aparece primero (aunque este cuelgue de una persona: [DOMICILIO PERSONA 1])."""
+    grupos = [_grupo(exp, v) for v in ("calle de los Ensayos número 12, piso 3º, puerta 2ª",
+                                       "calle del Ejemplo número 7, planta 1ª, puerta 4ª, de Sabadell", "Sabadell")]
+    elegido = _grupo(exp, principal)
+    etiqueta = elegido.etiqueta
+    u = exp.unificar(grupos, elegido)
+    assert u.etiqueta == etiqueta and all(e.etiqueta == etiqueta for _, e in u.miembros)
+
+
+def test_se_queda_la_etiqueta_del_principal_persona(exp):
+    juan, maria = _grupo(exp, "JUAN EJEMPLO PRUEBAS"), _grupo(exp, "MARÍA INVENTADA DE LA SIMULACIÓN")
+    etiqueta = maria.etiqueta
+    assert etiqueta != juan.etiqueta
+    u = exp.unificar([juan, maria], maria)
+    assert u.etiqueta == etiqueta
+    etiquetas = [g.etiqueta for g in exp.grupos]
+    assert len(etiquetas) == len(set(etiquetas))

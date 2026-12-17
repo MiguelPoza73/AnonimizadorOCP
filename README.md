@@ -129,12 +129,12 @@ flowchart TD
    - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
    - **Unificar datos** (panel encima de la tabla): si dos o más filas son el mismo dato y el programa no
      lo ha visto (la misma sociedad escrita de dos formas, una sociedad que el OCR puso en Personas),
-     selecciónalas con Ctrl+clic o Mayús+clic y pulsa *⛓ Unificar* (o clic derecho → *Unificar
+     selecciónalas con Ctrl+clic o Mayús+clic y pulsa *Unificar* (o clic derecho → *Unificar
      seleccionados*). Eliges el **dato principal**: su tipo y su etiqueta son los que se quedan, y las filas
      pasan a ser una sola, con una sola etiqueta en todos los documentos. Cada unión aparece en *Unidos a
      mano* con un botón *Separar* que la deshace. Unificar solo agrupa: el PDF tapa exactamente lo mismo.
    - Los avisos del análisis (páginas leídas por OCR, páginas sin texto) están plegados en el botón
-     *⚠ Avisos* de ese panel.
+     *Avisos* de ese panel.
 
    ![Pantalla Revisar: se recorre la tabla de datos detectados, se desmarcan algunos y se filtra por categoría.](docs/assets/demo_2_revisar.gif)
 

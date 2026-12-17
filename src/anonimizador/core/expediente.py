@@ -220,7 +220,7 @@ class Expediente:
         otros = [g for g in grupos if g is not principal]
         copia = Grupo(list(principal.miembros), principal.etiqueta, principal.motivo, principal.fija, principal.union)
         union = UnionManual([copia] + otros, {id(e): e.activa for g in grupos for _, e in g.miembros})
-        activa = principal.activa
+        activa, etiqueta = principal.activa, principal.etiqueta
         for g in otros:
             principal.miembros += g.miembros
         principal.activa = activa
@@ -234,8 +234,10 @@ class Expediente:
             s.b = principal if any(s.b is o for o in otros) else s.b
         union.quitadas = [s for s in self.sugerencias if s.a is s.b]
         self.sugerencias = [s for s in self.sugerencias if s.a is not s.b]
-        if principal.fija:
-            principal.poner_etiqueta(principal.etiqueta)
+        # La etiqueta es exactamente la del principal: queda fija para que la renumeración (por orden de
+        # aparición, y con preferencia por las que cuelgan de una persona) no la cambie por la de otro.
+        principal.fija = True
+        principal.poner_etiqueta(etiqueta)
         self.renumerar()
         return principal
 

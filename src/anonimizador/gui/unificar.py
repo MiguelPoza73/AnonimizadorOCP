@@ -37,7 +37,7 @@ class PanelUnificar(QFrame):
         capa.setSpacing(4)
 
         cabecera = QHBoxLayout()
-        titulo = QLabel("<b>⛓ Unificar datos</b>")
+        titulo = QLabel("<b>Unificar datos</b>")
         self.btn_avisos = QPushButton()
         self.btn_avisos.setCheckable(True)
         self.btn_avisos.setCursor(Qt.PointingHandCursor)
@@ -86,13 +86,13 @@ class PanelUnificar(QFrame):
         self.btn_avisos.blockSignals(True)
         self.btn_avisos.setChecked(False)
         self.btn_avisos.blockSignals(False)
-        self.btn_avisos.setText(f"⚠ Avisos ({len(avisos)}) ▾")
+        self.btn_avisos.setText(f"Avisos ({len(avisos)}) ▾")
         self.btn_avisos.setVisible(bool(avisos))
-        self.lbl_avisos.setText("⚠  " + "\n⚠  ".join(avisos) if avisos else "")
+        self.lbl_avisos.setText("•  " + "\n•  ".join(avisos) if avisos else "")
         self._plegar_avisos(False)
 
     def poner_seleccion(self, n: int) -> None:
-        self.btn_unificar.setText(f"⛓ Unificar ({n})")
+        self.btn_unificar.setText(f"Unificar ({n})")
         self.btn_unificar.setEnabled(n >= 2)
 
     def poner_unidos(self, grupos: list[Grupo]) -> None:
