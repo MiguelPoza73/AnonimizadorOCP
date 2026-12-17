@@ -83,34 +83,46 @@ Las novedades de cada versión están en [Releases](https://github.com/MiguelPoz
 
 ### Flujo de trabajo
 
-Al abrir la aplicación se elige qué hacer: **Anonimizar documentos** (PDF) o **Restaurar informe** (Word).
-Cada opción tiene tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
+El trabajo completo tiene tres pasos: **anonimizar** los documentos de la operación, **redactar el
+informe** a partir de los PDF anonimizados y **restaurar** ese informe con los datos reales. La
+aplicación hace el primero y el tercero; el informe se escribe fuera de ella (en Word, a mano o con otra
+herramienta), usando solo las etiquetas.
 
 ```mermaid
 flowchart LR
-    A["PDF originales"] -->|"Anonimizar"| B["PDF anonimizados"]
-    A -->|"Anonimizar"| C["Tabla de consulta (.csv)<br/>se guarda aparte"]
-    B --> D["Informe en Word<br/>con [PERSONA 1], [NOTARIO 1]…"]
-    D -->|"Restaurar"| E["Informe con los datos reales"]
-    C -->|"Restaurar"| E
+    A["Documentos de la operación<br/>(PDF: escrituras, hojas de cotejo,<br/>informes del OCP)"] --> B["<b>1 · Anonimizar</b><br/>en la aplicación"]
+    B --> C["PDF anonimizados<br/>con [PERSONA 1], [NOTARIO 1]…"]
+    B --> D["Tabla de consulta (.csv)<br/>qué hay detrás de cada etiqueta"]
+    C --> E["<b>2 · Redactar el informe</b><br/>en Word, fuera de la aplicación,<br/>usando las etiquetas"]
+    E --> F["Informe (.docx)<br/>con etiquetas"]
+    F --> G["<b>3 · Restaurar</b><br/>en la aplicación"]
+    D --> G
+    G --> H["Informe restaurado (.docx)<br/>con los datos reales"]
+    classDef confidencial fill:#FDECEA,stroke:#C0392B,color:#7B241C
+    classDef seguro fill:#E7F5EC,stroke:#2E7D4F,color:#1D4D31
+    class D,H,A confidencial
+    class C,F seguro
 ```
 
-Para anonimizar:
+<sub>En rojo, lo que contiene datos reales: guárdalo aparte y no lo envíes junto con los PDF anonimizados.
+En verde, lo que se puede compartir.</sub>
+
+Al abrir la aplicación se elige qué hacer: **Anonimizar PDF** o **Restaurar informe**. Cada opción tiene
+tres pantallas: **1 Cargar › 2 Revisar › 3 Guardar**.
+
+#### Anonimizar, paso a paso
 
 ```mermaid
 flowchart TD
-    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar<br/>uno o varios PDF"] --> B["Análisis automático<br/>(y relación de datos entre documentos)"]
+    A["<b>1 · Cargar</b><br/>elegir categorías y arrastrar<br/>uno o varios PDF"] --> B["Análisis automático"]
     B --> C["<b>2 · Revisar</b><br/>tabla con todo lo detectado"]
-    C -->|"desmarcar, editar etiqueta,<br/>añadir término"| C
-    C -->|"Generar PDF anonimizado(s)"| D["Borrado de los datos<br/>y verificación de cada PDF"]
-    D --> E{"¿Queda algún dato?"}
-    E -->|No| F["<b>3 · Guardar</b> (verde)<br/>documentos anonimizados correctamente"]
-    E -->|Sí| G["<b>3 · Guardar</b> (rojo)<br/>lista de datos pendientes"]
-    F --> H["Tabla de consulta:<br/>qué hay detrás de cada etiqueta"]
-    G --> H
-    H -->|"Volver a revisar<br/>(no crea nada)"| C
-    H -->|"Guardar tabla (Excel)"| I["archivo .csv aparte"]
-    H -->|"Anonimizar otros documentos"| A
+    C -->|"desmarcar, editar etiqueta,<br/>añadir término, unificar"| C
+    C -->|"<i>Generar PDF anonimizado</i>"| D["Borrado de los datos<br/>y verificación"]
+    D --> E["<b>3 · Guardar</b><br/>verde: correcto · rojo: datos pendientes"]
+    E -->|"<i>Guardar tabla (Excel)…</i>"| F["Tabla de consulta (.csv)<br/>guardar aparte"]
+    E -->|"<i>Volver a revisar</i>"| C
+    classDef confidencial fill:#FDECEA,stroke:#C0392B,color:#7B241C
+    class F confidencial
 ```
 
 1. **Cargar.** Marca las categorías de datos que quieres borrar (por defecto, todas) y arrastra **uno o varios
@@ -216,9 +228,20 @@ no siga ninguna de estas pautas; se añade con *Añadir término*.
 
 ### Restaurar un informe
 
-Un informe en Word (`.docx`) escrito con las etiquetas de los PDF anonimizados se puede restaurar: la
-aplicación lo restaura: cada etiqueta vuelve a ser el dato real. En la pantalla de inicio, pulsa
-**Restaurar informe**.
+Un informe en Word (`.docx`) escrito con las etiquetas de los PDF anonimizados se puede restaurar: cada
+etiqueta vuelve a ser el dato real. En la pantalla de inicio, pulsa **Restaurar informe**.
+
+```mermaid
+flowchart TD
+    A["<b>1 · Cargar</b><br/>informe (.docx)<br/>y tabla de consulta (.csv)"] --> C["<b>2 · Revisar</b><br/>cada etiqueta y su dato real"]
+    C -->|"desmarcar o<br/>cambiar el texto"| C
+    C -->|"<i>Generar informe restaurado</i>"| D["Sustitución<br/>y verificación"]
+    D --> E["<b>3 · Guardar</b><br/>verde: correcto · rojo: etiquetas pendientes"]
+    E --> F["Informe restaurado (.docx)<br/>confidencial"]
+    E -->|"<i>Volver a revisar</i>"| C
+    classDef confidencial fill:#FDECEA,stroke:#C0392B,color:#7B241C
+    class F confidencial
+```
 
 1. **Cargar.** Arrastra el informe (`.docx`) y la tabla de consulta (`.csv`) que guardaste al anonimizar
    los documentos en los que se basa (la de un solo documento o la del expediente). Opción *Resaltar los
