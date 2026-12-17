@@ -248,3 +248,16 @@ def test_unificar_valida_argumentos(exp):
         exp.unificar([juan, lucia], pedro)
     with pytest.raises(ValueError):
         exp.separar(juan)
+
+
+def test_unificar_no_cambia_lo_tapado(tmp_path):
+    exp = _escritura_y_hoja(tmp_path)
+    antes = [_tapado(a) for a in exp.documentos]
+    exp.unificar([_grupo(exp, "JUAN EJEMPLO PRUEBAS"), _grupo(exp, "JUAN PRUEBAS")], _grupo(exp, "JUAN EJEMPLO PRUEBAS"))
+    assert [_tapado(a) for a in exp.documentos] == antes
+    resultados = anonimizar_expediente(exp, tmp_path / "salida")
+    assert all(r.correcto for r in resultados), [r.pendientes for r in resultados]
+    texto_hoja = "".join(p.get_text() for p in pymupdf.open(resultados[1].ruta_salida))
+    assert "[PERSONA 1]" in texto_hoja and "JUAN" not in texto_hoja
+    csv = exportar_csv_expediente(exp, tmp_path / "t.csv").read_text(encoding="utf-8-sig")
+    assert csv.count("[PERSONA 1];") == 1 and "JUAN EJEMPLO PRUEBAS / " in csv and "JUAN PRUEBAS" in csv
