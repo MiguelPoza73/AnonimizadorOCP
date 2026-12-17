@@ -6,6 +6,11 @@ archivo** (no se tapan con un recuadro) y en su lugar aparece una etiqueta. Si s
 una misma operación, el programa **relaciona los datos entre ellos**: la misma persona, sociedad, documento
 de identidad o dirección lleva **la misma etiqueta en todos los documentos**.
 
+Antes de generar los PDF anonimizados, el analista revisa todo lo detectado. Si ve que **un mismo dato ha
+quedado en dos etiquetas distintas** (la misma sociedad escrita de dos formas, una persona con el nombre
+incompleto), puede **unificarlas**: selecciona las filas con **Ctrl+clic** y pulsa *Unificar*. Ver
+[Flujo de trabajo](#flujo-de-trabajo).
+
 Después, un **informe en Word** escrito con esas etiquetas se puede **restaurar** con la misma aplicación:
 cambia cada `[PERSONA 1]`, `[NOTARIO 1]`… por el dato real usando la tabla de consulta que se guardó al
 anonimizar. Ver [Restaurar un informe](#restaurar-un-informe).
@@ -139,10 +144,10 @@ flowchart TD
    - Quita la marca de lo que **no** deba ocultarse.
    - Doble clic en *Se sustituye por* para cambiar la etiqueta.
    - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
-   - **Unificar datos** (panel encima de la tabla): si dos o más filas son el mismo dato y el programa no
-     lo ha visto (la misma sociedad escrita de dos formas, una sociedad que el OCR puso en Personas),
-     selecciónalas con Ctrl+clic o Mayús+clic y pulsa *Unificar* (o clic derecho → *Unificar
-     seleccionados*). Eliges el **dato principal**: su tipo y su etiqueta son los que se quedan, y las filas
+   - **Unificar datos** (panel encima de la tabla): antes de generar el PDF, si detectas que **el mismo dato
+     está en dos o más etiquetas distintas** y el programa no lo ha visto (la misma sociedad escrita de dos
+     formas, una sociedad que el OCR puso en Personas), selecciona esas filas con **Ctrl+clic** (o
+     Mayús+clic para un rango) y pulsa *Unificar* (o clic derecho → *Unificar seleccionados*). Eliges el **dato principal**: su tipo y su etiqueta son los que se quedan, y las filas
      pasan a ser una sola, con una sola etiqueta en todos los documentos. Cada unión aparece en *Unidos a
      mano* con un botón *Separar* que la deshace. Unificar solo agrupa: el PDF tapa exactamente lo mismo.
    - Los avisos del análisis (páginas leídas por OCR, páginas sin texto) están plegados en el botón
