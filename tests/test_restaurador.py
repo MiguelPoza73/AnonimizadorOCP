@@ -179,3 +179,18 @@ def test_archivos_no_validos(tmp_path, tabla_expediente):
     informe = crear_informe(tmp_path / "informe.docx", ["[PERSONA 1]"])
     with pytest.raises(ValueError, match="no puede sustituir al original"):
         restaurar(analizar_informe(informe, tabla_expediente), informe)
+
+
+def test_restaura_con_datos_unidos_a_mano(tmp_path):
+    from generar_fixtures import crear_hoja_cotejo
+    escritura = crear_escritura(tmp_path / "e.pdf")
+    hoja = crear_hoja_cotejo(tmp_path / "h.pdf", {"comprador": "JUAN PRUEBAS", "nombre": "JUAN PRUEBAS"})
+    exp = analizar_expediente([escritura, hoja])
+    juan = next(g for g in exp.grupos if "JUAN EJEMPLO PRUEBAS" in g.valores)
+    incompleto = next(g for g in exp.grupos if "JUAN PRUEBAS" in g.valores)
+    exp.unificar([incompleto, juan], juan)
+    anonimizar_expediente(exp, tmp_path / "salida")
+    tabla = exportar_csv_expediente(exp, tmp_path / "expediente_correspondencias.csv")
+    informe = crear_informe(tmp_path / "informe.docx", [f"{juan.etiqueta} firma."])
+    res = restaurar(analizar_informe(informe, tabla), ruta_restaurada_por_defecto(informe))
+    assert res.correcto and "Juan Ejemplo Pruebas firma." in texto_docx(res.ruta_salida)

@@ -127,6 +127,14 @@ flowchart TD
    - Quita la marca de lo que **no** deba ocultarse.
    - Doble clic en *Se sustituye por* para cambiar la etiqueta.
    - *+ Añadir término* para ocultar algo que falte (se borran todas sus apariciones).
+   - **Unificar datos** (panel encima de la tabla): si dos o más filas son el mismo dato y el programa no
+     lo ha visto (la misma sociedad escrita de dos formas, una sociedad que el OCR puso en Personas),
+     selecciónalas con Ctrl+clic o Mayús+clic y pulsa *Unificar* (o clic derecho → *Unificar
+     seleccionados*). Eliges el **dato principal**: su tipo y su etiqueta son los que se quedan, y las filas
+     pasan a ser una sola, con una sola etiqueta en todos los documentos. Cada unión aparece en *Unidos a
+     mano* con un botón *Separar* que la deshace. Unificar solo agrupa: el PDF tapa exactamente lo mismo.
+   - Los avisos del análisis (páginas leídas por OCR, páginas sin texto) están plegados en el botón
+     *Avisos* de ese panel.
 
    ![Pantalla Revisar: se recorre la tabla de datos detectados, se desmarcan algunos y se filtra por categoría.](docs/assets/demo_2_revisar.gif)
 
@@ -170,7 +178,8 @@ aunque en ella aparezca como "BENITO GUTIERREZ, JUAN". Las etiquetas no se repit
 - **Posibles coincidencias.** Cuando dos datos se parecen pero no es seguro que sean el mismo (un nombre
   incompleto, o una letra mal leída por el OCR), aparecen arriba de la tabla con dos botones:
   *Es el mismo* (pasan a compartir etiqueta) o *Son distintos* (se mantienen separados). El programa nunca
-  une dos personas solo por compartir un apellido.
+  une dos personas solo por compartir un apellido. Una respuesta *Es el mismo* cuenta como unión a mano y
+  se puede deshacer con *Separar*.
 - **Generar.** Se elige una carpeta y en ella se crea un `<nombre>_anonimizado.pdf` por documento. Cada
   uno se verifica por separado.
 - **Tabla de consulta.** Una sola para todo el expediente (`expediente_correspondencias.csv`), con los
@@ -386,6 +395,11 @@ Con varios documentos (`core/expediente.py`), cada uno se analiza por separado y
 dato de un documento en los demás (búsqueda cruzada), se vinculan los que son el mismo (mismo nombre con
 los apellidos en cualquier orden, mismo documento de identidad, misma sociedad, mismo lugar) y se numeran
 las etiquetas en común. Los parecidos dudosos se proponen al usuario en lugar de unirse solos.
+
+La unificación manual (`Expediente.unificar` / `Expediente.separar`, panel en `gui/unificar.py`) solo
+reagrupa entidades ya detectadas: el grupo toma el tipo y la etiqueta del principal y guarda cómo estaban
+los grupos para poder separarlos. Ninguna entidad cambia sus apariciones, así que el redactor tapa lo mismo;
+la tabla de consulta lleva una fila por dato unido, con sus textos «A / B».
 
 ### 5. Redacción y verificación
 
