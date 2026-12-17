@@ -42,6 +42,9 @@ class UnionManual:
 
     partes: list["Grupo"]  # el principal (copia de cómo estaba) primero; los demás, los mismos objetos
     activas: dict[int, bool]  # id(entidad) -> marcada para anonimizar antes de unir
+    # Preguntas del programa que apuntaban a un grupo absorbido: (sugerencia, a, b) como estaban.
+    sugerencias: list[tuple["Sugerencia", "Grupo", "Grupo"]] = field(default_factory=list)
+    quitadas: list["Sugerencia"] = field(default_factory=list)  # las que la unión dejó sin sentido (a = b)
 
 
 @dataclass(eq=False)  # dos grupos son el mismo solo si son el mismo objeto
@@ -212,6 +215,8 @@ class Expediente:
         los demás le ceden sus datos. Solo agrupa: ningún dato cambia sus apariciones."""
         if len(grupos) < 2 or not any(g is principal for g in grupos):
             raise ValueError("Hacen falta al menos dos datos y el principal tiene que estar entre ellos")
+        if not all(any(g is x for x in self.grupos) for g in grupos):
+            raise ValueError("Alguno de los datos ya no está en el expediente")
         otros = [g for g in grupos if g is not principal]
         copia = Grupo(list(principal.miembros), principal.etiqueta, principal.motivo, principal.fija, principal.union)
         union = UnionManual([copia] + otros, {id(e): e.activa for g in grupos for _, e in g.miembros})
@@ -223,8 +228,11 @@ class Expediente:
         principal.motivo = principal.motivo or "unidos a mano"
         self.grupos = [g for g in self.grupos if not any(g is o for o in otros)]
         for s in self.sugerencias:  # las que apuntaban a un grupo absorbido ahora apuntan al principal
+            if any(s.a is o or s.b is o for o in otros):
+                union.sugerencias.append((s, s.a, s.b))
             s.a = principal if any(s.a is o for o in otros) else s.a
             s.b = principal if any(s.b is o for o in otros) else s.b
+        union.quitadas = [s for s in self.sugerencias if s.a is s.b]
         self.sugerencias = [s for s in self.sugerencias if s.a is not s.b]
         if principal.fija:
             principal.poner_etiqueta(principal.etiqueta)
@@ -235,13 +243,26 @@ class Expediente:
         """Deshace una unión hecha a mano: los grupos vuelven a estar como antes de unirlos."""
         if grupo.union is None or not any(g is grupo for g in self.grupos):
             raise ValueError("Ese dato no es una unión hecha a mano")
-        partes = grupo.union.partes
-        self.grupos = [g for g in self.grupos if g is not grupo] + partes
+        union = grupo.union
+        antes, otros = union.partes[0], union.partes[1:]
+        # El principal se restaura en el mismo objeto: lo que apuntaba a él (preguntas del programa,
+        # la tabla) sigue siendo válido.
+        grupo.miembros, grupo.etiqueta, grupo.motivo, grupo.fija, grupo.union = (
+            list(antes.miembros), antes.etiqueta, antes.motivo, antes.fija, antes.union)
+        partes = [grupo] + otros
+        self.grupos += otros
         for g in partes:
             for _, e in g.miembros:
-                e.activa = grupo.union.activas.get(id(e), e.activa)
+                e.activa = union.activas.get(id(e), e.activa)
+        for g in partes:  # una etiqueta escrita a mano que otro dato ha cogido entretanto se numera de nuevo
             if g.fija:
-                g.poner_etiqueta(g.etiqueta)
+                g.poner_etiqueta(self.etiqueta_libre(g.etiqueta, excepto=g))
+        for sug, a, b in union.sugerencias:
+            sug.a, sug.b = a, b
+        # Vuelven las preguntas que quitó la unión; las que la persona contestó después, no.
+        self.sugerencias += [x for x in union.quitadas if not any(x is y for y in self.sugerencias)]
+        vivos = {id(g) for g in self.grupos}
+        self.sugerencias = [x for x in self.sugerencias if id(x.a) in vivos and id(x.b) in vivos and x.a is not x.b]
         self.renumerar()
         return partes
 

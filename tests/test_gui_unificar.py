@@ -113,3 +113,26 @@ def test_elegir_principal_preselecciona_el_que_mas_aparece(ventana):
     marcado = next(i for i, o in enumerate(opciones) if o.isChecked())
     assert grupos[marcado].veces == max(g.veces for g in grupos)
     assert dialogo.windowTitle() == f"Unificar {len(grupos)} datos en uno"
+
+
+def test_contador_se_actualiza_al_filtrar(ventana):
+    juan, otro = _fila(ventana, "JUAN EJEMPLO PRUEBAS"), _fila(ventana, "LUCÍA FALSA MODELO")
+    _seleccionar(ventana, juan, otro)
+    ventana.filtro_txt.setText("LUCÍA")
+    assert not ventana.panel_unir.btn_unificar.isEnabled()
+    assert ventana.panel_unir.btn_unificar.text() == "⛓ Unificar (1)"
+
+
+def test_fila_unida_queda_visible(ventana, monkeypatch):
+    _elegir(monkeypatch, "Sabadell")
+    juan, sabadell = _fila(ventana, "JUAN EJEMPLO PRUEBAS"), _fila(ventana, "Sabadell")
+    _seleccionar(ventana, juan, sabadell)
+    ventana.filtro_cat.setCurrentIndex(ventana.filtro_cat.findData("personas"))  # oculta "Sabadell"…
+    ventana.filtro_cat.blockSignals(True)
+    _seleccionar(ventana, juan, sabadell)
+    unidos = [ventana.exp.grupos[juan], ventana.exp.grupos[sabadell]]
+    monkeypatch.setattr(ventana, "_grupos_seleccionados", lambda: unidos)
+    ventana.filtro_cat.blockSignals(False)
+    ventana._unificar()
+    fila = next(i for i, g in enumerate(ventana.exp.grupos) if g.union is not None)
+    assert not ventana.tabla.isRowHidden(fila)

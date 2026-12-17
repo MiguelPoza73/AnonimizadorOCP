@@ -557,6 +557,9 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
         unido = self.exp.unificar(grupos, principal)
         self._refrescar_tras_unir()
         fila = next(i for i, g in enumerate(self.exp.grupos) if g is unido)
+        if self.tabla.isRowHidden(fila):  # el principal no pasa el filtro: se quita para ver el resultado
+            self.filtro_cat.setCurrentIndex(0)
+            self.filtro_txt.clear()
         self.tabla.selectRow(fila)
         self.tabla.scrollToItem(self.tabla.item(fila, 2))
 
@@ -650,6 +653,7 @@ class VentanaPrincipal(RestaurarMixin, QMainWindow):
             visible = (cat is None or g.categoria == cat or (cat == _VARIOS and len(g.documentos()) > 1)) and \
                       (not txt or txt in g.valor.lower() or txt in g.etiqueta.lower())
             self.tabla.setRowHidden(fila, not visible)
+        self._seleccion_cambiada()  # las filas que el filtro oculta ya no cuentan para unificar
 
     def _anadir_termino(self) -> None:
         dlg = QDialog(self)

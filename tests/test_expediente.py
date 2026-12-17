@@ -261,3 +261,39 @@ def test_unificar_no_cambia_lo_tapado(tmp_path):
     assert "[PERSONA 1]" in texto_hoja and "JUAN" not in texto_hoja
     csv = exportar_csv_expediente(exp, tmp_path / "t.csv").read_text(encoding="utf-8-sig")
     assert csv.count("[PERSONA 1];") == 1 and "JUAN EJEMPLO PRUEBAS / " in csv and "JUAN PRUEBAS" in csv
+
+
+def test_separar_conserva_las_sugerencias(tmp_path):
+    """Tras separar, las preguntas del programa vuelven a apuntar a grupos que existen y «Es el mismo»
+    no pierde ningún dato."""
+    exp = _escritura_y_hoja(tmp_path)
+    juan, inc, lucia = (_grupo(exp, v) for v in ("JUAN EJEMPLO PRUEBAS", "JUAN PRUEBAS", "LUCÍA FALSA MODELO"))
+    miembros = sum(len(g.miembros) for g in exp.grupos)
+    exp.unificar([juan, lucia], lucia)
+    exp.separar(next(g for g in exp.grupos if g.union is not None))
+    vivos = {id(g) for g in exp.grupos}
+    assert all(id(s.a) in vivos and id(s.b) in vivos for s in exp.sugerencias)
+    sug = next(s for s in exp.sugerencias if "JUAN PRUEBAS" in s.a.valores + s.b.valores)
+    exp.unir(sug.a, sug.b)
+    assert sum(len(g.miembros) for g in exp.grupos) == miembros
+    assert any("JUAN PRUEBAS" in g.valores and "JUAN EJEMPLO PRUEBAS" in g.valores for g in exp.grupos)
+
+
+def test_separar_no_repite_una_etiqueta_a_mano(exp):
+    juan, lucia, pedro = (_grupo(exp, v) for v in ("JUAN EJEMPLO PRUEBAS", "LUCÍA FALSA MODELO", "Pedro Anterior Vendedor"))
+    exp.cambiar_etiqueta(juan, "[COMPRADOR]")
+    u = exp.unificar([juan, lucia], lucia)
+    assert exp.cambiar_etiqueta(pedro, "[COMPRADOR]") == "[COMPRADOR 1]"  # ha quedado libre
+    exp.separar(u)
+    etiquetas = [g.etiqueta for g in exp.grupos]
+    assert len(etiquetas) == len(set(etiquetas))
+
+
+def test_separar_no_devuelve_preguntas_ya_contestadas(tmp_path):
+    exp = _escritura_y_hoja(tmp_path)
+    juan, lucia = _grupo(exp, "JUAN EJEMPLO PRUEBAS"), _grupo(exp, "LUCÍA FALSA MODELO")
+    u = exp.unificar([juan, lucia], lucia)
+    sug = next(s for s in exp.sugerencias if "JUAN PRUEBAS" in s.a.valores + s.b.valores)
+    exp.descartar(sug)
+    exp.separar(u)
+    assert not any("JUAN PRUEBAS" in s.a.valores + s.b.valores for s in exp.sugerencias)
